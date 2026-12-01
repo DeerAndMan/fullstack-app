@@ -68,9 +68,10 @@ type marketCacheEntry struct {
 }
 
 type MarketService struct {
-	client *http.Client
-	mu     sync.Mutex
-	cache  map[string]*marketCacheEntry
+	rotationDir string
+	client      *http.Client
+	mu          sync.Mutex
+	cache       map[string]*marketCacheEntry
 }
 
 var marketZone = time.FixedZone("CST", 8*60*60)
@@ -90,8 +91,9 @@ const (
 
 func NewMarketService() *MarketService {
 	return &MarketService{
-		client: &http.Client{Timeout: 6 * time.Second},
-		cache:  make(map[string]*marketCacheEntry),
+		rotationDir: "../tmp/review-rotation-v1",
+		client:      &http.Client{Timeout: 6 * time.Second},
+		cache:       make(map[string]*marketCacheEntry),
 	}
 }
 
@@ -227,6 +229,9 @@ func stockSymbol(code string) string {
 }
 
 func (s *MarketService) cached(ctx context.Context, key string, ttl time.Duration, load marketLoader, arg string) (MarketDataset, error) {
+	return s.cachedWithTimeout(ctx, key, ttl, load, arg, 8*time.Second)
+}
+func (s *MarketService) cachedWithTimeout(ctx context.Context, key string, ttl time.Duration, load marketLoader, arg string, timeout time.Duration) (MarketDataset, error) {
 	for {
 		now := time.Now()
 		s.mu.Lock()
@@ -258,7 +263,7 @@ func (s *MarketService) cached(ctx context.Context, key string, ttl time.Duratio
 		entry.pending = make(chan struct{})
 		s.mu.Unlock()
 
-		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 		fresh, err := load(loadCtx, arg)
 		cancel()
 		s.mu.Lock()
@@ -293,6 +298,10 @@ func (s *MarketService) cached(ctx context.Context, key string, ttl time.Duratio
 }
 
 func (s *MarketService) request(ctx context.Context, endpoint string, query url.Values) ([]byte, error) {
+	return marketRequest(ctx, s.client, endpoint, query, 2<<20)
+}
+
+func marketRequest(ctx context.Context, client *http.Client, endpoint string, query url.Values, max int64) ([]byte, error) {
 	if len(query) > 0 {
 		endpoint += "?" + query.Encode()
 	}
@@ -317,17 +326,23 @@ func (s *MarketService) request(ctx context.Context, endpoint string, query url.
 			req.Header.Set("User-Agent", "Mozilla/5.0")
 		}
 	}
-	resp, err := s.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		wait, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+		if err != nil || wait < 1 {
+			wait = 60
+		}
+		return nil, marketRateLimit{time.Duration(wait) * time.Second}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("market provider: HTTP %d", resp.StatusCode)
 	}
-	const max = 2 << 20
 	body, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
-	if err == nil && len(body) > max {
+	if err == nil && int64(len(body)) > max {
 		return nil, errors.New("market provider response too large")
 	}
 	return body, err

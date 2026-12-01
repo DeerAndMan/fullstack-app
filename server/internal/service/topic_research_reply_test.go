@@ -6,26 +6,41 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"fullstack-app/server/internal/reviewlog"
 )
 
 func TestResearchReplyCarriesHistoryWithoutSkills(t *testing.T) {
+	root := t.TempDir()
+	journal, err := reviewlog.Start(root, "2026-11-30", "test", "deepseek")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer journal.Finish("done", "")
 	s := NewTopicResearchService(nil, nil, false)
 	s.client.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {
 		var body struct {
+			StreamOptions struct {
+				IncludeUsage bool `json:"include_usage"`
+			} `json:"stream_options"`
 			Stream   bool
 			Messages []struct{ Content string }
 		}
 		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
-		if !body.Stream || len(body.Messages) != 2 || !strings.Contains(body.Messages[1].Content, "先前的问题") {
+		if !body.StreamOptions.IncludeUsage || !body.Stream || len(body.Messages) != 2 || !strings.Contains(body.Messages[1].Content, "先前的问题") {
 			t.Fatal("missing conversation context or streaming")
 		}
-		return marketTestResponse(req, http.StatusOK, "data: {\"choices\":[{\"delta\":{\"content\":\"回答\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"正文\"},\"finish_reason\":\"stop\"}]}\n\n"), nil
+		return marketTestResponse(req, http.StatusOK, "data: {\"choices\":[{\"delta\":{\"content\":\"回答\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"正文\"},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":4,\"total_tokens\":16}}\n\ndata: [DONE]\n\n"), nil
 	})
-	reply := s.streamReply(context.Background(), 7, "example", "请继续", nil, &ResearchRunView{History: []string{"先前的问题"}}, ResearchReport{})
+	reply := s.streamReply(journal.Context(context.Background()), 7, "example", "请继续", nil, &ResearchRunView{History: []string{"先前的问题"}}, ResearchReport{})
 	if reply != "回答正文" || s.Draft(7) != reply || s.Draft(8) != "" {
 		t.Fatalf("unexpected streamed reply %q", reply)
+	}
+	run := journal.Attempt
+	if err := run.LoadUsage(root); err != nil || run.DeepSeek == nil || run.DeepSeek.Calls != 1 || run.DeepSeek.Total != 16 {
+		t.Fatalf("stream usage: %+v %v", run.DeepSeek, err)
 	}
 }
 

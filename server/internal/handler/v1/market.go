@@ -40,3 +40,12 @@ func writeMarketResult(ctx context.Context, c *app.RequestContext, data any, err
 	}
 	response.OK(ctx, c, data)
 }
+
+func (h *MarketHandler) Rotation(ctx context.Context, c *app.RequestContext) {
+	data, err := h.market.RotationReport(ctx, c.Query("through"), c.Query("kind"))
+	writeMarketResult(ctx, c, data, err)
+}
+func (h *MarketHandler) RotationStocks(ctx context.Context, c *app.RequestContext) {
+	data, err := h.market.RotationStocks(ctx, c.Query("date"), c.Query("kind"), c.Query("code"))
+	writeMarketResult(ctx, c, data, err)
+}

@@ -70,7 +70,8 @@ type reviewRefreshRun struct {
 	State         string `json:"state"`
 	Message       string `json:"message"`
 	ID            int64  `json:"id"`
-	CorePublished bool   `json:"corePublished"`
+	retryConcepts bool
+	CorePublished bool `json:"corePublished"`
 }
 
 func reviewLocalTime(now time.Time) time.Time {
@@ -157,6 +158,11 @@ func (r *reviewRefresh) execute(ctx context.Context, date, provider string, sche
 		r.run = reviewRefreshRun{}
 		return
 	}
+	r.run.retryConcepts = state == "concept-pending"
+	if r.run.retryConcepts {
+		state = "partial"
+		r.run.CorePublished = true
+	}
 	if state == "timeout" || state == "interrupted" {
 		state = "failed"
 	}
@@ -214,7 +220,11 @@ func (r *reviewRefresh) runCommand(ctx context.Context, date, provider, kind str
 				reason += "；中断时正在执行：" + active[0].Name + " " + active[0].API
 			}
 		}
-		if e := journal.Finish(state, reason); e != nil {
+		logState := state
+		if state == "concept-pending" {
+			logState = "partial"
+		}
+		if e := journal.Finish(logState, reason); e != nil {
 			fmt.Fprintln(os.Stderr, "无法保存复盘结果:", e)
 		}
 	}
@@ -226,7 +236,7 @@ func reviewOutcome(ctx context.Context, err error, message, kind string, started
 		if kind == "warm" {
 			return "done", "历史窗口预热完成"
 		}
-		return "done", "市场指标、专题和 AI 建议已归档"
+		return "done", "市场指标、专题、AI 建议和概念筛选已归档"
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		deadline, _ := ctx.Deadline()
@@ -243,6 +253,8 @@ func reviewOutcome(ctx context.Context, err error, message, kind string, started
 			return "unpublished", message
 		case 76:
 			return "skipped", message
+		case 78:
+			return "concept-pending", message
 		case 77:
 			return "partial", message
 		}
@@ -259,6 +271,7 @@ func (h *MarketReviewHandler) RunCloseRefresh(ctx context.Context) {
 	ticker := time.NewTicker(90 * time.Second)
 	defer ticker.Stop()
 	var warmed, finished string
+	var retryAfter time.Time
 	for {
 		now := reviewLocalTime(time.Now())
 		day := now.Format(time.DateOnly)
@@ -271,7 +284,7 @@ func (h *MarketReviewHandler) RunCloseRefresh(ctx context.Context) {
 				cancel()
 			}
 		case "close":
-			if finished != day {
+			if finished != day && !now.Before(retryAfter) {
 				r.Lock()
 				busy := r.run.State == "running"
 				if !busy {
@@ -283,7 +296,9 @@ func (h *MarketReviewHandler) RunCloseRefresh(ctx context.Context) {
 					r.execute(closeCtx, day, "public", true)
 					cancel()
 					r.Lock()
-					if r.run.State == "done" || r.run.State == "partial" || r.run.State == "" {
+					if r.run.retryConcepts {
+						retryAfter = reviewLocalTime(time.Now()).Add(5 * time.Minute)
+					} else if r.run.State == "done" || r.run.State == "partial" || r.run.State == "" {
 						finished = day
 					}
 					r.Unlock()

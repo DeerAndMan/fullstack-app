@@ -156,3 +156,37 @@ func (h *TopicResearchHandler) ReviewAdvice(ctx context.Context, c *app.RequestC
 	}
 	researchResponse(ctx, c, data, err)
 }
+
+func (h *TopicResearchHandler) RotationAnalysis(ctx context.Context, c *app.RequestContext) {
+	var input struct{ Through, Kind string }
+	if c.BindJSON(&input) != nil || (input.Kind != "concept" && input.Kind != "industry") {
+		response.Fail(ctx, c, errcode.ErrBadRequest)
+		return
+	}
+	journal, err := reviewlog.Start(reviewLogRoot, input.Through, "rotation", "deepseek")
+	if err != nil {
+		if _, e := time.Parse(time.DateOnly, input.Through); e != nil {
+			response.Fail(ctx, c, errcode.ErrBadRequest)
+		} else {
+			response.Fail(ctx, c, errcode.ErrInternal)
+		}
+		return
+	}
+	result, err := h.research.AnalyzeRotation(journal.Context(ctx), input.Through, input.Kind)
+	state, reason := "done", ""
+	if err != nil {
+		state, reason = "failed", err.Error()
+	}
+	if e := journal.Finish(state, reason); e != nil {
+		log.Printf("无法保存轮动解读日志：%v", e)
+	}
+	if errors.Is(err, service.ErrMarketQuery) {
+		response.Fail(ctx, c, errcode.ErrBadRequest)
+		return
+	}
+	if c.Query("details") == "1" {
+		researchResponse(ctx, c, result, err)
+		return
+	}
+	researchResponse(ctx, c, result.Analysis, err)
+}

@@ -188,7 +188,7 @@ func (j *Journal) Finish(state, reason string) error {
 
 // Begin records a child-process step without mixing telemetry into its JSON stdout.
 func Begin(name, api string) func(error) {
-	finish := beginAt(os.Getenv("REVIEW_STEP_LOG"), name, api)
+	finish := beginAt(os.Getenv("REVIEW_STEP_LOG"), name, api, false)
 	return func(err error) { finish(err, nil) }
 }
 
@@ -205,16 +205,28 @@ func BeginDeepSeek(ctx context.Context, name string) func(error, *TokenUsage) {
 	if !ok {
 		path = os.Getenv("REVIEW_STEP_LOG")
 	}
-	return beginAt(path, name, DeepSeekChatAPI)
+	return beginAt(path, name, DeepSeekChatAPI, true)
 }
 
-func beginAt(path, name, api string) func(error, *TokenUsage) {
-	if path == "" {
+func beginAt(path, name, api string, meter bool) func(error, *TokenUsage) {
+	if path == "" && (!meter || tokenLedger == nil) {
 		return func(error, *TokenUsage) {}
 	}
 	id := uuid.NewString()
+	started := time.Now()
 	emit := func(e Event) {
+		if meter && tokenLedger != nil {
+			if err := saveTokenCall(tokenLedger, "deepseek", id, started.UnixMilli(), e.Usage); err != nil {
+				fmt.Fprintln(os.Stderr, "save DeepSeek token usage:", err)
+			}
+		}
+		if path == "" {
+			return
+		}
 		e.ID, e.At = id, time.Now().UnixMilli()
+		if e.State == "running" {
+			e.At = started.UnixMilli()
+		}
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
 		if err == nil {
 			err = json.NewEncoder(f).Encode(e)
@@ -224,7 +236,6 @@ func beginAt(path, name, api string) func(error, *TokenUsage) {
 			fmt.Fprintln(os.Stderr, "review step log:", err)
 		}
 	}
-	started := time.Now()
 	emit(Event{Name: name, API: api, Parent: os.Getenv("REVIEW_PARENT_STEP"), State: "running"})
 	return func(err error, usage *TokenUsage) {
 		end := Event{Usage: usage, State: "done", ElapsedMS: time.Since(started).Milliseconds()}

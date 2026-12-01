@@ -402,12 +402,38 @@ def sync_baostock(work, state, end, importer, *, core_only=False):
         complete_close(work, importer, end, calendar, indices, windows, core)
 
 
+def archive_close_concepts(importer, day):
+    print("REVIEW 正在核对当日概念筛选与归组", flush=True)
+    with step("筛选并归并当日概念", "import-review -concepts") as parent:
+        result = subprocess.run([str(importer), "-concepts", day], cwd=SERVER, env=child_env(parent),
+                                capture_output=True, text=True)
+        if result.returncode:
+            reason = result.stderr.strip().splitlines()
+            message = reason[-1] if reason else f"概念归档工具退出码 {result.returncode}"
+            if result.returncode == 78:
+                raise QuotesNotPublished(message)
+            raise ValueError(message)
+        status = result.stdout.strip().splitlines()
+        if not status or status[-1] not in {"cached", "generated"}:
+            raise ValueError("概念归档程序未返回完成状态")
+        return status[-1] == "generated"
+
+
 def complete_close(work, importer, end, calendar, indices, windows, core, verify=None, refresh_supplements=True):
     day = end.isoformat()
     pending = finish_studies(work, importer, day, calendar, indices, windows, core, refresh_supplements)
     if verify is not None and not core[-1]:
         print("REVIEW 正在与 BaoStock 交叉核对收盘行情", flush=True)
         verify()
+    try:
+        archive_close_concepts(importer, day)
+    except QuotesNotPublished as exc:
+        if not pending:
+            print(f"REVIEW 概念筛选待补（{exc}）", flush=True)
+            raise SystemExit(78)
+        pending.append(f"概念筛选（{exc}）")
+    except (ValueError, OSError) as exc:
+        pending.append(f"概念筛选（{exc}）")
     if pending:
         print("REVIEW 以下数据待重试：" + "、".join(pending), flush=True)
         raise SystemExit(77)
@@ -464,6 +490,18 @@ def sync_public(work, state, end, importer, *, warm_only=False, core_only=False,
     if scheduled and STUDIES <= set(archived.get(day, {}).get("kinds", "").split(",")):
         study = archived_style(importer, archived[day])
         if study.get("beijing") is not None and study.get("spread") is not None:
+            if not core_only:
+                try:
+                    created = archive_close_concepts(importer, day)
+                except QuotesNotPublished as exc:
+                    print(f"REVIEW 概念筛选待补（{exc}）", flush=True)
+                    raise SystemExit(78)
+                except (ValueError, OSError) as exc:
+                    print(f"REVIEW 概念筛选失败（{exc}）", flush=True)
+                    raise SystemExit(77)
+                if created:
+                    print("REVIEW CORE 已补齐当日概念筛选与归组", flush=True)
+                    return True
             print("REVIEW 当日数据已完整归档", flush=True)
             return False
     print(f"REVIEW {day} 核对上一交易日的历史窗口", flush=True)

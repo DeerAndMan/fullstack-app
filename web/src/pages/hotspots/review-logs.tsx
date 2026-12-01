@@ -5,9 +5,7 @@ import { z } from "zod";
 import { RequestGet } from "@/api/request-schema";
 import styles from "./review.module.css";
 
-const tokenCount = z.number().int().nonnegative();
-const usageSchema = z.object({input:tokenCount, output:tokenCount, total:tokenCount});
-const summarySchema = usageSchema.extend({calls:tokenCount, missing:tokenCount});
+import {summarySchema, usageSchema} from "@/components/token-usage";
 type Usage = z.infer<typeof usageSchema>;
 type TokenSummary = z.infer<typeof summarySchema>;
 
@@ -33,7 +31,7 @@ const stepSchema = z.object({
 });
 const pageSchema = z.object({rows: z.array(stepSchema), total: z.number(), pageSize: z.number()});
 type Run = z.infer<typeof runSchema>;
-const kinds: Record<string,string> = {warm:"定时预热", close:"定时收盘", manual:"手动更新", advice:"单独生成 AI 建议"};
+const kinds: Record<string,string> = {rotation:"月度轮动 AI 解读", warm:"定时预热", close:"定时收盘", manual:"手动更新", advice:"单独生成 AI 建议"};
 const sources: Record<string,string> = {public:"公开行情", baostock:"BaoStock", deepseek:"DeepSeek"};
 const states: Record<string,string> = {running:"进行中", done:"完成", failed:"失败", partial:"部分完成",
   unpublished:"行情待发布", timeout:"超时", interrupted:"中断", skipped:"已跳过"};

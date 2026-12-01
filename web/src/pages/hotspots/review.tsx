@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { RequestGet } from "@/api/request-schema";
 import styles from "./review.module.css";
+import ReviewRotation from "./review-rotation";
 import ReviewUpdate from "./review-update";
 import ReviewTimeline from "./review-timeline";
 import { reviewGuidance } from "./review-guidance";
@@ -47,7 +48,7 @@ function isApiReview(source: string) {
 function Daily({ day, delta, selectDate }: { day: Day; delta: number | null; selectDate: (date: string) => void }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get("section");
-  const sections = ["history", "industry", "style", "patterns"];
+  const sections = ["history", "industry", "rotation", "style", "patterns"];
   const hasPatternFilter = ["stage", "pattern", "search", "big", "near", "width", "doji", "shrink"].some(key => params.has(key));
   const section = requested && sections.includes(requested) ? requested : hasPatternFilter ? "patterns" : "history";
   function selectSection(key: string) {
@@ -103,6 +104,7 @@ function Daily({ day, delta, selectDate }: { day: Day; delta: number | null; sel
       <Tabs activeKey={section} onChange={selectSection} items={[
         {key:"history",label:"逐日对照",children:<ReviewTimeline date={day.date} select={selectDate}/>},
         {key:"industry",label:"行业容量与强度",children:<SectorCard day={day}/>},
+        {key:"rotation",label:"概念与行业轮动",children:<ReviewRotation date={day.date}/>},
         {key:"style",label:"风格指数",children:<StyleCard day={day}/>},
         {key:"patterns",label:"个股形态",children:<PatternCard day={day}/>},
       ]} />

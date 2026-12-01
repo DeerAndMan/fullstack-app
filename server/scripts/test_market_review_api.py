@@ -144,6 +144,25 @@ class MarketAPITest(unittest.TestCase):
             self.assertFalse(sync_public(work, work, date(2026, 11, 24), None, scheduled=True))
             collect.assert_not_called()
 
+    def test_existing_close_only_backfills_missing_concepts(self):
+        import sys
+        from contextlib import ExitStack
+        from review_close import sync_public
+        day = date(2026, 11, 24)
+        coverage = b'[{"date":"2026-11-24","kinds":"style,patterns,sectors,advice-v3"}]'
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            work = Path(tmp)
+            stack.enter_context(patch.dict(sys.modules, baostock=object()))
+            stack.enter_context(patch("review_close.market_inputs", return_value=(["2026-11-23", day.isoformat()], {}, {})))
+            stack.enter_context(patch("review_close.subprocess.check_output", return_value=coverage))
+            stack.enter_context(patch("review_close.archived_style", return_value={"beijing": {}, "spread": 0}))
+            concepts = stack.enter_context(patch("review_close.archive_close_concepts", side_effect=[True, False]))
+            core = stack.enter_context(patch("review_close.prepare_windows"))
+            self.assertTrue(sync_public(work, work, day, work/"importer", scheduled=True))
+            self.assertFalse(sync_public(work, work, day, work/"importer", scheduled=True))
+            self.assertEqual(concepts.call_count, 2)
+            core.assert_not_called()
+
     def test_repeat_update_reuses_complete_same_batch_studies(self):
         from review_close import finish_studies
         kinds = {"patterns", "sectors", "advice-v3", "style"}

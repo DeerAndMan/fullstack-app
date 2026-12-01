@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { RequestGet, RequestPost } from "@/api/request-schema";
 import ReviewLogs from "./review-logs";
+import TokenUsage from "@/components/token-usage";
 import styles from "./review.module.css";
 
 const runSchema = z.object({
@@ -65,7 +66,8 @@ export default function ReviewUpdate({selectDate, requestedDate}: {selectDate: (
     if (observed.current === event || (!run.corePublished && watching.current !== run.id)) return;
     observed.current = event;
     void client.invalidateQueries({predicate: q => typeof q.queryKey[0] === "string" &&
-      ["review-dates","review-day","review-timeline","review-study"].includes(q.queryKey[0])});
+      (["review-dates","review-day","review-timeline","review-study"].includes(q.queryKey[0]) ||
+        (run.state !== "running" && q.queryKey[0] === "review-rotation-professional" && q.queryKey[1] === "concept"))});
     if (watching.current === run.id) {
       watching.current = undefined;
       if (run.corePublished || run.state === "done") selectDate(run.date);
@@ -88,9 +90,10 @@ export default function ReviewUpdate({selectDate, requestedDate}: {selectDate: (
       <Button loading={status.isFetching} disabled={start.isPending}
         onClick={() => void status.refetch()}>查看更新状态</Button>
       <ReviewLogs date={selected}/>
+      <TokenUsage/>
     </div>
     <small aria-live="polite">{status.isError ? "无法读取更新服务状态" : start.isError ? "未能启动更新，请重试" :
-      run?.state ? progress : status.data?.auto ? "交易日收盘后自动更新核心复盘" :
-        "更新所选日行情与 AI 建议"}</small>
+      run?.state ? progress : status.data?.auto ? "交易日收盘后自动更新核心复盘与概念筛选" :
+        "更新所选日行情、AI 建议与概念筛选"}</small>
   </div>;
 }

@@ -63,7 +63,9 @@ func researchJSON[T any](ctx context.Context, client *http.Client, key, path str
 }
 
 func researchChat[T any](ctx context.Context, client *http.Client, key, system string, payload any, maxTokens int) (T, error) {
-	result, _, err := researchChatWithUsage[T](ctx, client, key, system, payload, maxTokens)
+	finish := reviewlog.BeginDeepSeek(ctx, "AI 查询")
+	result, usage, err := researchChatWithUsage[T](ctx, client, key, system, payload, maxTokens)
+	finish(err, usage)
 	return result, err
 }
 

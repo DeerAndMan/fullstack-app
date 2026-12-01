@@ -70,3 +70,13 @@ func (h *MarketReviewHandler) Logs(ctx context.Context, c *app.RequestContext) {
 	start := min((page-1)*size, len(rows))
 	response.OK(ctx, c, map[string]any{"rows": rows[start:min(start+size, len(rows))], "total": len(rows), "pageSize": size})
 }
+
+func (h *MarketReviewHandler) TokenUsage(ctx context.Context, c *app.RequestContext) {
+	provider := c.Query("provider")
+	if provider != "" && provider != "deepseek" && provider != "gateway" {
+		response.Fail(ctx, c, errcode.ErrBadRequest)
+		return
+	}
+	data, err := reviewlog.GlobalTokenUsage(ctx, provider)
+	writeMarketResult(ctx, c, data, err)
+}

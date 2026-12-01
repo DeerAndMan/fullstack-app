@@ -8,6 +8,8 @@ require (
 	github.com/casbin/casbin/v2 v2.103.0
 	github.com/cloudwego/hertz v0.9.4-0.20241021100040-3477b0309b81
 	github.com/fatih/color v1.19.0
+	github.com/glebarez/go-sqlite v1.22.0
+	github.com/gofrs/flock v0.12.1
 	github.com/google/uuid v1.6.0
 	github.com/hertz-contrib/websocket v0.2.0
 	github.com/injoyai/ios v1.2.6
@@ -36,7 +38,6 @@ require (
 	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fsnotify/fsnotify v1.7.0 // indirect
-	github.com/glebarez/go-sqlite v1.22.0 // indirect
 	github.com/go-sql-driver/mysql v1.7.0 // indirect
 	github.com/goccy/go-json v0.8.1 // indirect
 	github.com/golang/protobuf v1.5.3 // indirect

@@ -9,6 +9,7 @@ import (
 
 	"fullstack-app/server/internal/config"
 	"fullstack-app/server/internal/database"
+	"fullstack-app/server/internal/reviewlog"
 	"fullstack-app/server/internal/router"
 	jwtpkg "fullstack-app/server/pkg/jwt"
 	"fullstack-app/server/pkg/upload"
@@ -67,6 +68,13 @@ func main() {
 	}
 	if err := database.AutoMigrate(db); err != nil {
 		zap.L().Fatal("auto migrate failed", zap.Error(err))
+	}
+
+	if err := reviewlog.EnableTokenLedger(reviewlog.TokenLedgerPath); err != nil {
+		logger.Fatal("open Token ledger", zap.Error(err))
+	}
+	if err := reviewlog.ImportReviewUsage(filepath.Join("..", "tmp", "review-logs")); err != nil {
+		logger.Error("import historical Token usage", zap.Error(err))
 	}
 
 	// Redis

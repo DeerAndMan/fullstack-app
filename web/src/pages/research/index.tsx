@@ -15,6 +15,7 @@ import {
 } from "./research-data";
 import type { ResearchRun } from "./research-data";
 import Turn from "./turn";
+import TokenUsage from "@/components/token-usage";
 import styles from "./research.module.css";
 
 export default function ResearchPage() {
@@ -102,6 +103,7 @@ function Chat({ account }: { account?: number }) {
     <main className={styles.page} style={withTokenColors(token)}>
       <header className={styles.pageHeader}>
         <h1>AI查询</h1>
+        <TokenUsage/>
         <Link to="/research/skills" state={{ run: id }}>
           管理 Skill →
         </Link>

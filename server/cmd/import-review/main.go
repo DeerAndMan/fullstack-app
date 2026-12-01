@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"gorm.io/gorm"
@@ -165,6 +166,7 @@ func run() error {
 	list := flag.Bool("dates", false, "list archived dates as JSON")
 	readStyle := flag.Bool("read-style", false, "read the archived style payload for a date and batch")
 	coverage := flag.Bool("studies", false, "list study coverage by current review batch")
+	concepts := flag.Bool("concepts", false, "archive or reuse the closing concept selection for one trading date")
 	advice := flag.Bool("advice", false, "generate or reuse archived AI advice for the supplied trading dates")
 	study := flag.Bool("study", false, "import gzipped review study")
 	cacheRead := flag.String("read-quote-cache", "", "export rolling BaoStock windows to a temporary directory")
@@ -187,6 +189,27 @@ func run() error {
 	cfg, err := config.Load(*path)
 	if err != nil {
 		return err
+	}
+	if *concepts || *advice || *refresh {
+		if err := reviewlog.EnableTokenLedger(reviewlog.TokenLedgerPath); err != nil {
+			return err
+		}
+	}
+	if *concepts {
+		if flag.NArg() != 1 {
+			return fmt.Errorf("expected one trading date")
+		}
+		svc := service.NewTopicResearchService(nil, service.NewMarketService(), cfg.Server.Mode == "debug")
+		created, err := svc.ArchiveCloseConcepts(context.Background(), flag.Arg(0))
+		if err != nil {
+			return err
+		}
+		if created {
+			fmt.Println("generated")
+		} else {
+			fmt.Println("cached")
+		}
+		return nil
 	}
 	db, err := database.NewMySQL(&cfg.MySQL, cfg.Server.Mode)
 	if err != nil {
@@ -318,6 +341,9 @@ func main() {
 	finish(err)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		if errors.Is(err, service.ErrConceptSourcePending) {
+			os.Exit(78)
+		}
 		os.Exit(1)
 	}
 }

@@ -5,6 +5,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
+
+	"fullstack-app/server/internal/reviewlog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -103,7 +107,7 @@ func (s *TopicResearchService) streamReply(ctx context.Context, id uint, key, qu
 		instruction += " 按所选财报排雷指令给出逐项判定和评分。disclosurePassages 为以来源编号标记的披露节选，核对公司、年份、单位及上下文后再引用。缺少全文或数据时列出对应的 SKIP，不得把节选未提及的问题判为 PASS。"
 	}
 	input, _ := json.Marshal(materials)
-	body, _ := json.Marshal(map[string]any{"model": researchModel, "stream": true, "thinking": map[string]string{"type": "disabled"}, "max_tokens": maxTokens, "messages": []map[string]string{
+	body, _ := json.Marshal(map[string]any{"model": researchModel, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "thinking": map[string]string{"type": "disabled"}, "max_tokens": maxTokens, "messages": []map[string]string{
 		{"role": "system", "content": "你是中文题材研究助手。直接回答用户本轮问题，结合历轮对话和本次已核验的资料。区分披露与传闻，仅使用所给材料，不编造业务或链接。完整表格与原文由界面展示，回答用简洁纯文本。" + instruction},
 		{"role": "user", "content": string(input)},
 	}})
@@ -113,12 +117,20 @@ func (s *TopicResearchService) streamReply(ctx context.Context, id uint, key, qu
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+key)
+	endCall := reviewlog.BeginDeepSeek(scope, "AI 查询流式回复")
+	var usage *reviewlog.TokenUsage
+	defer func() { endCall(err, usage) }()
 	res, err := client.Do(req)
 	if err != nil {
 		return lead
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
+		var failure struct{ Usage json.RawMessage }
+		if json.NewDecoder(io.LimitReader(res.Body, 3<<20)).Decode(&failure) == nil {
+			usage = decodeDeepSeekUsage(failure.Usage)
+		}
+		err = fmt.Errorf("DeepSeek HTTP %d", res.StatusCode)
 		return lead
 	}
 	scan := bufio.NewScanner(res.Body)
@@ -137,7 +149,8 @@ func (s *TopicResearchService) streamReply(ctx context.Context, id uint, key, qu
 		reply.WriteString(sentence)
 		s.replies.Store(id, reply.String())
 	}
-	finish := func() string { publish(pending); return strings.TrimSpace(reply.String()) }
+	finish := func() string { publish(pending); pending = ""; return strings.TrimSpace(reply.String()) }
+	finished := false
 	for scan.Scan() {
 		data, ok := strings.CutPrefix(scan.Text(), "data:")
 		if !ok {
@@ -148,12 +161,19 @@ func (s *TopicResearchService) streamReply(ctx context.Context, id uint, key, qu
 			return finish()
 		}
 		var chunk struct {
+			Usage   json.RawMessage
 			Choices []struct {
 				Delta  struct{ Content string }
 				Finish string `json:"finish_reason"`
 			}
 		}
-		if json.Unmarshal([]byte(data), &chunk) != nil || len(chunk.Choices) == 0 {
+		if json.Unmarshal([]byte(data), &chunk) != nil {
+			continue
+		}
+		if stats := decodeDeepSeekUsage(chunk.Usage); stats != nil {
+			usage = stats
+		}
+		if len(chunk.Choices) == 0 || finished {
 			continue
 		}
 		choice := chunk.Choices[0]
@@ -176,14 +196,20 @@ func (s *TopicResearchService) streamReply(ctx context.Context, id uint, key, qu
 			}
 		}
 		if choice.Finish == "stop" {
-			return finish()
+			finish()
+			finished = true
 		}
 		if minesweeper && choice.Finish == "length" {
 			publish("\n本轮清单未输出完整，请复核剩余项目和评分。")
-			return finish()
+			finish()
+			finished = true
 		}
 	}
-	if lead != "" {
+	err = scan.Err()
+	if err == nil && !finished {
+		err = io.ErrUnexpectedEOF
+	}
+	if finished || lead != "" {
 		return strings.TrimSpace(reply.String())
 	}
 	return ""

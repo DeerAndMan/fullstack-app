@@ -1,0 +1,209 @@
+.card {
+  min-width: 0;
+}
+.card :global(.ant-card-body) {
+  padding: clamp(12px, 2vw, 24px);
+}
+.controls,
+.controls > div,
+.analysis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.controls {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.controls input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #839690;
+  border-radius: 5px;
+  padding: 5px;
+}
+.summary {
+  display: flex;
+  gap: 1px;
+  margin: 12px 0 20px;
+  flex-wrap: wrap;
+  border-block: 1px solid #82918c55;
+}
+.summary > * {
+  flex: 1;
+  min-width: 100px;
+  padding: 12px 10px;
+  text-align: left;
+}
+.summary button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.summary button:hover {
+  background: #16817515;
+}
+.summary small,
+.summary strong,
+.code {
+  display: block;
+}
+.summary small,
+.code,
+.note {
+  opacity: 0.73;
+}
+.summary strong {
+  font-size: 18px;
+  margin-top: 2px;
+}
+.scroll {
+  overflow-x: auto;
+}
+.chart {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+.axis {
+  width: 66px;
+  flex: none;
+}
+.axis > span,
+.dates {
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+.axis > div {
+  height: 156px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.axis small {
+  font-size: 10px;
+}
+.plot,
+.column {
+  flex: 1;
+  min-width: 0;
+}
+.dates > div {
+  flex: 1;
+  text-align: center;
+}
+.dates small {
+  display: block;
+  opacity: 0.63;
+}
+.lanes {
+  position: relative;
+  display: flex;
+  background: transparent;
+  border-radius: 7px;
+  color: #1b3434;
+}
+.lanes svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.column {
+  border-left: 1px dashed #8d999632;
+  z-index: 1;
+}
+.lane {
+  height: 156px;
+  padding: 18px 7.78%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lane button {
+  height: 36px;
+  flex: none;
+  cursor: pointer;
+  border: 1px solid #b7c5c3;
+  background: #fff;
+  color: #223437;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  gap: 3px;
+  font: inherit;
+}
+.lane button:hover,
+.lane button:focus-visible,
+.lane .tracked {
+  border-color: #176b64;
+  box-shadow: inset 0 0 0 1px #176b64;
+}
+.lane .tracked {
+  background: #176b64;
+  color: white;
+}
+.lane button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lane button small {
+  font-size: 11px;
+}
+.gap {
+  margin: auto;
+  color: #6d7874;
+}
+.analysis {
+  border-top: 1px solid #82918c55;
+  padding-top: 14px;
+}
+.analysis p {
+  line-height: 1.8;
+  margin: 0;
+}
+.note {
+  font-size: 12px;
+}
+.positive {
+  color: #af403b;
+}
+.negative {
+  color: #13724e;
+}
+
+.lane:nth-child(1) {
+  background-color: rgba(201, 65, 65, 0.08);
+}
+.lane:nth-child(2) {
+  background-color: rgba(211, 166, 43, 0.09);
+}
+.lane:nth-child(3) {
+  background-color: rgba(71, 149, 95, 0.09);
+}
+.sources {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+}
+.daily details {
+  border-bottom: 1px solid #82918c40;
+  padding: 10px 0;
+}
+.daily summary {
+  cursor: pointer;
+}
+.daily p {
+  margin: 6px 0;
+}

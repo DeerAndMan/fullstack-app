@@ -2,8 +2,10 @@ package v1
 
 import (
 	"context"
+	"fullstack-app/server/internal/reviewlog"
 	"io"
 	"net/http"
+	"strings"
 
 	"fullstack-app/server/internal/service"
 	"fullstack-app/server/pkg/errcode"
@@ -27,6 +29,7 @@ func (h *SseHandler) ChatMessages(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 
+	finish := reviewlog.BeginGatewayTokens()
 	resp, err := h.sseSvc.ChatMessages(&req)
 	if err != nil {
 		if e, ok := err.(*errcode.Error); ok {
@@ -37,12 +40,25 @@ func (h *SseHandler) ChatMessages(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	defer resp.Body.Close()
+	pipe, copyToMeter := io.Pipe()
+	done := make(chan struct{})
+	stream := strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") || req.ResponseMode == "streaming"
+	go func() {
+		defer close(done)
+		usage := gatewayUsage(pipe, stream)
+		finish(usage)
+		// Keep forwarding even when accounting has finished or the envelope is unrecognized.
+		_, _ = io.Copy(io.Discard, pipe)
+		pipe.Close()
+	}()
+	defer func() { copyToMeter.Close(); <-done }()
+	body := io.TeeReader(resp.Body, copyToMeter)
 
 	c.SetStatusCode(http.StatusOK)
 	c.Response.Header.Set("Content-Type", "application/json")
 	buf := make([]byte, 1024)
 	for {
-		n, readErr := resp.Body.Read(buf)
+		n, readErr := body.Read(buf)
 		if n > 0 {
 			c.Write(buf[:n])
 			c.Flush()
