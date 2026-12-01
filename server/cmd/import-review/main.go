@@ -19,15 +19,25 @@ import (
 	"fullstack-app/server/internal/database"
 	"fullstack-app/server/internal/model"
 	"fullstack-app/server/internal/repository"
+	"fullstack-app/server/internal/reviewlog"
 	"fullstack-app/server/internal/service"
 )
 
 type artifact struct {
 	Date, Previous, Rule, Release, Source, WindowStart string
-	Rows                                               []model.MarketReviewMember
+	Rows                                               []inputMember
 }
 
-func validateMember(m model.MarketReviewMember) error {
+// Decoded solely to validate the input and compute this batch's market totals.
+type inputMember struct {
+	Symbol                                          string
+	CSI                                             bool
+	Bars                                            int
+	Change, Close, High, Factor, PreviousHigh, MA50 *float64
+	NewHigh, Above                                  *bool
+}
+
+func validateMember(m inputMember) error {
 	hasQuote := m.Bars > 0
 	if m.Bars < 0 || m.Bars > 250 || hasQuote != (m.Change != nil) || hasQuote != (m.Close != nil) {
 		return fmt.Errorf("%s: inconsistent quote window", m.Symbol)
@@ -108,7 +118,7 @@ func importDay(repo *repository.MarketReviewRepository, path string) error {
 	if d.CSI != 300 {
 		return fmt.Errorf("unexpected CSI 300 size: %d", d.CSI)
 	}
-	if err = repo.Publish(context.Background(), &d, a.Rows); err != nil {
+	if err = repo.Publish(context.Background(), &d); err != nil {
 		return err
 	}
 	fmt.Printf("%s 股票池 %d 成交 %d 上涨 %d 新高 %d/%d 沪深300 %d/%d 批次 %.12s\n", d.Date, d.Total, d.Traded, d.Up, d.Highs, d.HighEligible, d.Above, d.Eligible, d.Batch)
@@ -269,7 +279,7 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(dates)
 	}
-	if err = db.AutoMigrate(&model.MarketReviewDay{}, &model.MarketReviewMember{}); err != nil {
+	if err = db.AutoMigrate(&model.MarketReviewDay{}); err != nil {
 		return err
 	}
 	if *coverage || *study {
@@ -299,7 +309,14 @@ func run() error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	action := "import-review"
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "-") {
+		action += " " + os.Args[1]
+	}
+	finish := reviewlog.Begin("执行归档工具", action)
+	err := run()
+	finish(err)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

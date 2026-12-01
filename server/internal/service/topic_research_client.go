@@ -12,6 +12,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"fullstack-app/server/internal/reviewlog"
 )
 
 const researchModel = "deepseek-flash"
@@ -48,15 +50,26 @@ func researchJSON[T any](ctx context.Context, client *http.Client, key, path str
 		return result, err
 	}
 	defer res.Body.Close()
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 3<<20))
 	if res.StatusCode != http.StatusOK {
+		// A provider error can still carry metering information.
+		if path == "/chat/completions" {
+			_ = decoder.Decode(&result)
+		}
 		return result, fmt.Errorf("DeepSeek HTTP %d", res.StatusCode)
 	}
-	err = json.NewDecoder(io.LimitReader(res.Body, 3<<20)).Decode(&result)
+	err = decoder.Decode(&result)
 	return result, err
 }
 
 func researchChat[T any](ctx context.Context, client *http.Client, key, system string, payload any, maxTokens int) (T, error) {
+	result, _, err := researchChatWithUsage[T](ctx, client, key, system, payload, maxTokens)
+	return result, err
+}
+
+func researchChatWithUsage[T any](ctx context.Context, client *http.Client, key, system string, payload any, maxTokens int) (T, *reviewlog.TokenUsage, error) {
 	type chatResult struct {
+		Usage   json.RawMessage `json:"usage"`
 		Choices []struct {
 			Finish  string `json:"finish_reason"`
 			Message struct{ Content string }
@@ -65,21 +78,35 @@ func researchChat[T any](ctx context.Context, client *http.Client, key, system s
 	var result T
 	user, err := json.Marshal(payload)
 	if err != nil {
-		return result, err
+		return result, nil, err
 	}
 	output, err := researchJSON[chatResult](ctx, client, key, "/chat/completions", map[string]any{
 		"model": researchModel, "thinking": map[string]string{"type": "disabled"},
 		"response_format": map[string]string{"type": "json_object"}, "max_tokens": maxTokens,
 		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": string(user)}},
 	})
+	usage := decodeDeepSeekUsage(output.Usage)
 	if err != nil {
-		return result, err
+		return result, usage, err
 	}
 	if len(output.Choices) == 0 || output.Choices[0].Finish != "stop" {
-		return result, errors.New("DeepSeek output is incomplete")
+		return result, usage, errors.New("DeepSeek output is incomplete")
 	}
 	err = json.Unmarshal([]byte(output.Choices[0].Message.Content), &result)
-	return result, err
+	return result, usage, err
+}
+
+func decodeDeepSeekUsage(raw json.RawMessage) *reviewlog.TokenUsage {
+	var wire struct {
+		Input  *int64 `json:"prompt_tokens"`
+		Output *int64 `json:"completion_tokens"`
+		Total  *int64 `json:"total_tokens"`
+	}
+	if json.Unmarshal(raw, &wire) != nil || wire.Input == nil || wire.Output == nil || wire.Total == nil ||
+		*wire.Input < 0 || *wire.Output < 0 || *wire.Total < 0 {
+		return nil
+	}
+	return &reviewlog.TokenUsage{Input: *wire.Input, Output: *wire.Output, Total: *wire.Total}
 }
 
 type researchSearchHit struct {

@@ -5,10 +5,17 @@ from bisect import bisect_right
 from decimal import Decimal
 
 from build_market_review import update_window
+from review_log import step
 from review_quote_sources import PRICE_FIELDS
 from review_studies import calculate_evidence
 
 FIELDS = "date,code,open,high,low,close,volume,amount,tradestatus,pctChg,preclose"
+
+
+def query_rows(bs, method, *args, **kwargs):
+    target = str(kwargs.get("date") or (args[0] if args else ""))
+    with step("读取行情 " + target, "BaoStock." + method):
+        yield from rows(getattr(bs, method)(*args, **kwargs))
 
 
 def rows(reply):
@@ -45,7 +52,7 @@ def cold_window(bs, code, day, ipo, calendar, index, *, through=False):
     data = []
     stop = day
     while True:
-        part = list(rows(bs.query_history_k_data_plus(code, FIELDS, calendar[start], stop, "d", "3")))
+        part = list(query_rows(bs, "query_history_k_data_plus", code, FIELDS, calendar[start], stop, "d", "3"))
         if any(r["code"] != code or not calendar[start] <= r["date"] <= stop for r in part):
             raise ValueError(f"{code} 历史行情范围错误")
         data = [r for r in part if quoted(r)] + data
@@ -60,7 +67,7 @@ def cold_window(bs, code, day, ipo, calendar, index, *, through=False):
     if dates != sorted(set(dates)) or not dates or (not through and dates[-1] != day):
         raise ValueError(f"{day} {code} 缺少有效日线")
     actions = {}
-    for r in rows(bs.query_adjust_factor(code, ipo, day)):
+    for r in query_rows(bs, "query_adjust_factor", code, ipo, day):
         stamp = r["dividOperateDate"]
         if r["code"] != code or stamp in actions or stamp > day:
             raise ValueError(f"{code} 复权因子日期无效")

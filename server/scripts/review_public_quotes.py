@@ -4,6 +4,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, InvalidOperation
 
+from review_log import curl_get, error_reason, step
 from review_quote_sources import QuotesNotPublished
 
 BATCH = 80
@@ -20,7 +21,7 @@ def quote_code(code):
 
 
 def request(url, referer):
-    return subprocess.check_output(["curl", "-fsS", "--max-time", "10", "-e", referer, url], stderr=subprocess.PIPE)
+    return curl_get(url, timeout=10, referer=referer)
 
 
 def fetch_rows(provider, codes):
@@ -75,26 +76,31 @@ def close_quotes(day, codes):
     errors = []
     for provider, (_, referer, label) in FEEDS.items():
         try:
-            benchmarks = fetch_rows(provider, list(INDICES))
-            index = {code: parse_quote(provider, fields, day) for code, fields in benchmarks.items()}
-            if any(value is None for value in index.values()):
-                raise ValueError("主要指数收盘快照未齐")
-            data = fetch_rows(provider, codes)
-            active, bars = {}, {}
-            for code, fields in data.items():
-                try:
-                    parsed = parse_quote(provider, fields, day)
-                except (IndexError, InvalidOperation, ValueError) as exc:
-                    raise ValueError(f"{code} 当日收盘报价未齐") from exc
-                if parsed:
-                    reference, bar = parsed
-                    active[code] = reference, Decimal(bar[4])
-                    bars[code] = bar
-            if not active:
-                raise ValueError("没有有效成交报价")
-            return active, bars, Decimal(index["000300.SH"][1][4]), referer
-        except (OSError, subprocess.CalledProcessError):
-            errors.append(f"{label} 报价接口暂不可用")
+            with step(label + (" · 上一来源失败：" + errors[-1] if errors else ""), FEEDS[provider][0]):
+                return verified_quotes(provider, day, codes, referer)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            errors.append(f"{label} · {error_reason(exc)}")
         except (IndexError, InvalidOperation, UnicodeError, ValueError) as exc:
             errors.append(f"{label} · {exc}")
     raise QuotesNotPublished("；".join(errors))
+
+
+def verified_quotes(provider, day, codes, referer):
+    benchmarks = fetch_rows(provider, list(INDICES))
+    index = {code: parse_quote(provider, fields, day) for code, fields in benchmarks.items()}
+    if any(value is None for value in index.values()):
+        raise ValueError("主要指数收盘快照未齐")
+    data = fetch_rows(provider, codes)
+    active, bars = {}, {}
+    for code, fields in data.items():
+        try:
+            parsed = parse_quote(provider, fields, day)
+        except (IndexError, InvalidOperation, ValueError) as exc:
+            raise ValueError(f"{code} 当日收盘报价未齐") from exc
+        if parsed:
+            reference, bar = parsed
+            active[code] = reference, Decimal(bar[4])
+            bars[code] = bar
+    if not active:
+        raise ValueError("没有有效成交报价")
+    return active, bars, Decimal(index["000300.SH"][1][4]), referer

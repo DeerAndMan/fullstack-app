@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestReviewQuestionUsesRequestedDayAndMatchingRoster(t *testing.T) {
+func TestReviewQuestionUsesRequestedDayAndReportsSummaryOnly(t *testing.T) {
 	sqlDB, mock, err := sqlmock.New()
 	if err != nil {
 		t.Fatal(err)
@@ -32,11 +32,8 @@ func TestReviewQuestionUsesRequestedDayAndMatchingRoster(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows(columns).AddRow(9, "2026-10-30", "2026-10-29", "v1", 100, 1, 300, 75, 300))
 	mock.ExpectQuery("SELECT .*market_review_days.*date = ").WithArgs("2026-10-29", 1).
 		WillReturnRows(sqlmock.NewRows(columns))
-	mock.ExpectQuery("SELECT count.*new_high = ").WithArgs(9, true).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	mock.ExpectQuery("SELECT .*market_review_members.*new_high = ").WithArgs(9, true, 50).
-		WillReturnRows(sqlmock.NewRows([]string{"symbol", "name"}).AddRow("600000.SH", "样本"))
 	report := s.reviewEvidence(context.Background(), question, nil)
-	if !strings.Contains(report.Conclusion, "25.00%") || !strings.Contains(report.Conclusion, "600000.SH") || report.Sources[0].Date != "2026-10-30" {
+	if !strings.Contains(report.Conclusion, "25.00%") || !strings.Contains(report.Conclusion, "仅留存汇总") || report.Sources[0].Date != "2026-10-30" {
 		t.Fatal(report)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {

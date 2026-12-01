@@ -4,6 +4,7 @@ import type { TableColumnsType } from "antd";
 import { z } from "zod";
 import { RequestGet, RequestPost } from "@/api/request-schema";
 import { ReviewRefreshNotice, useRefreshStatus } from "./review-update";
+import ReviewLogs from "./review-logs";
 import styles from "./review.module.css";
 
 const adviceSchema = z.object({
@@ -99,7 +100,7 @@ export default function ReviewTimeline({ date, select }: { date?: string; select
       return <span className={ratio < 20 ? styles.cold : ratio > 70 ? styles.hot : undefined} title={r.above + " / " + r.eligible}>{ratio.toFixed(2)}%</span>;
     }},
   ];
-  return <Card title="逐日复盘" extra={<div className={styles.actions}><Popover trigger="click" placement="bottomRight" title="核心提示"
+  return <Card title="逐日复盘" extra={<div className={styles.actions}><ReviewLogs date={date}/><Popover trigger="click" placement="bottomRight" title="核心提示"
     content={<div className={styles.coreTips}><table><thead><tr><th>你要判断的操作</th><th>按作者的思路，什么情况下走到这一步</th></tr></thead>
       <tbody>{coreTips.map(([label, detail]) => <tr key={label}><th scope="row">{label}</th><td>{detail}</td></tr>)}</tbody></table></div>}>
     <Button size="small">TIP · 核心提示</Button></Popover><Popover trigger="click" placement="bottomRight" title="原文操作要点"
@@ -111,6 +112,6 @@ export default function ReviewTimeline({ date, select }: { date?: string; select
       <Table<Session> size="small" bordered rowKey="date" columns={columns} dataSource={history.data ?? []}
         pagination={false} loading={history.isFetching} scroll={{x: 1240}}
         locale={{emptyText: "暂无已发布复盘"}} />}
-    <p className={styles.caption}>截至所选日期的最近 15 个归档日。点击日期查看当天名单。核心板块栏展示容量前三作为参考，按百日新高家数排列，同数按代码排序。平均股价状态和风格偏向由归档均线与指数涨跌幅核对，板块状态为 AI 解读。横线表示缺少依据或尚未生成。</p>
+    <p className={styles.caption}>截至所选日期的最近 15 个归档日。点击日期查看当天复盘。核心板块栏展示容量前三作为参考，按百日新高家数排列，同数按代码排序。平均股价状态和风格偏向由归档均线与指数涨跌幅核对，板块状态为 AI 解读。横线表示缺少依据或尚未生成。</p>
   </Card>;
 }

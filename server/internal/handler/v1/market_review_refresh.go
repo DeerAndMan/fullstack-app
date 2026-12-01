@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"fullstack-app/server/internal/reviewlog"
 
 	"fullstack-app/server/pkg/errcode"
 	"fullstack-app/server/pkg/response"
@@ -135,58 +138,116 @@ func (h *MarketReviewHandler) StartRefresh(ctx context.Context, c *app.RequestCo
 }
 
 func (r *reviewRefresh) execute(ctx context.Context, date, provider string, scheduled bool) {
-	args := []string{"-B", "-u", filepath.Join("scripts", "sync_market_review.py"), "--refresh-date", date, "--provider", provider}
+	kind := "manual"
 	if scheduled {
+		kind = "close"
+	}
+	state, message := r.runCommand(ctx, date, provider, kind, func(msg string) {
+		r.Lock()
+		defer r.Unlock()
+		if core, ok := strings.CutPrefix(msg, "CORE "); ok {
+			r.run.CorePublished = true
+			msg = core
+		}
+		r.run.Message = msg
+	})
+	r.Lock()
+	defer r.Unlock()
+	if state == "skipped" {
+		r.run = reviewRefreshRun{}
+		return
+	}
+	if state == "timeout" || state == "interrupted" {
+		state = "failed"
+	}
+	r.run.State, r.run.Message = state, message
+}
+
+func (r *reviewRefresh) runCommand(ctx context.Context, date, provider, kind string, progress func(string)) (string, string) {
+	started := time.Now()
+	journal, logErr := reviewlog.Start(reviewLogRoot, date, kind, provider)
+	if logErr != nil {
+		fmt.Fprintln(os.Stderr, "无法创建复盘日志:", logErr)
+	}
+	args := []string{"-B", "-u", filepath.Join("scripts", "sync_market_review.py"), "--refresh-date", date, "--provider", provider}
+	if kind != "manual" {
 		args = append(args, "--scheduled")
 	}
+	if kind == "warm" {
+		args = append(args, "--prewarm")
+	}
 	cmd := exec.CommandContext(ctx, reviewPython(), args...)
+	cancelReviewProcessTree(cmd)
 	cmd.Env = append(os.Environ(), "REVIEW_IMPORT_CONFIG="+r.config)
+	if journal != nil {
+		path, err := filepath.Abs(journal.StepPath())
+		if err == nil {
+			cmd.Env = append(cmd.Env, "REVIEW_STEP_LOG="+path)
+		}
+	}
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()
 	if err == nil {
 		err = cmd.Start()
 	}
+	message := ""
 	if err == nil {
 		scanner := bufio.NewScanner(out)
 		for scanner.Scan() {
 			if msg, ok := strings.CutPrefix(scanner.Text(), "REVIEW "); ok {
-				r.Lock()
-				if core, published := strings.CutPrefix(msg, "CORE "); published {
-					r.run.CorePublished = true
-					msg = core
+				message = msg
+				if progress != nil {
+					progress(msg)
 				}
-				r.run.Message = msg
-				r.Unlock()
 			}
 		}
 		err = cmd.Wait()
-	}
-	r.Lock()
-	defer r.Unlock()
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 77 {
-		r.run.State = "partial"
-		return
-	}
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 75 {
-		r.run.State = "unpublished"
-		return
-	}
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 76 {
-		r.run = reviewRefreshRun{}
-		return
-	}
-	if err != nil {
-		r.run.State = "failed"
-		if r.run.CorePublished {
-			r.run.Message += "。此步骤未完成，可再次更新。"
-			return
+		if err == nil {
+			err = scanner.Err()
 		}
-		r.run.Message += "。更新未完成，请检查行情发布时间、同步服务或 AI 服务后重试。"
-		return
 	}
-	r.run.State = "done"
-	r.run.Message = "市场指标、专题和 AI 建议已归档"
+	state, reason := reviewOutcome(ctx, err, message, kind, started)
+	if journal != nil {
+		if state == "timeout" || state == "interrupted" {
+			active, e := reviewlog.Steps(reviewLogRoot, journal.Attempt, "running")
+			if e == nil && len(active) > 0 {
+				reason += "；中断时正在执行：" + active[0].Name + " " + active[0].API
+			}
+		}
+		if e := journal.Finish(state, reason); e != nil {
+			fmt.Fprintln(os.Stderr, "无法保存复盘结果:", e)
+		}
+	}
+	return state, reason
+}
+
+func reviewOutcome(ctx context.Context, err error, message, kind string, started time.Time) (string, string) {
+	if err == nil {
+		if kind == "warm" {
+			return "done", "历史窗口预热完成"
+		}
+		return "done", "市场指标、专题和 AI 建议已归档"
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		deadline, _ := ctx.Deadline()
+		limit := deadline.Sub(started).Round(time.Second)
+		return "timeout", fmt.Sprintf("超过任务时限（%s），已终止", limit)
+	}
+	if ctx.Err() != nil {
+		return "interrupted", "服务停止，任务已取消"
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		switch exitErr.ExitCode() {
+		case 75:
+			return "unpublished", message
+		case 76:
+			return "skipped", message
+		case 77:
+			return "partial", message
+		}
+	}
+	return "failed", strings.TrimPrefix(message+" · "+err.Error(), " · ")
 }
 
 // RunCloseRefresh warms the historical data and publishes the daily close.
@@ -206,11 +267,7 @@ func (h *MarketReviewHandler) RunCloseRefresh(ctx context.Context) {
 			if warmed != day {
 				warmed = day
 				warmCtx, cancel := context.WithTimeout(ctx, 5*time.Hour)
-				cmd := exec.CommandContext(warmCtx, reviewPython(), "-B", "-u", filepath.Join("scripts", "sync_market_review.py"),
-					"--refresh-date", day, "--provider", "public", "--prewarm", "--scheduled")
-				cmd.Env = append(os.Environ(), "REVIEW_IMPORT_CONFIG="+r.config)
-				cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-				_ = cmd.Run()
+				r.runCommand(warmCtx, day, "public", "warm", nil)
 				cancel()
 			}
 		case "close":

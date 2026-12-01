@@ -11,7 +11,7 @@ class ReviewWindowTest(unittest.TestCase):
     def test_api_membership_requires_300_distinct_effective_codes(self):
         day = "2026-11-24"
         members = [{"code": f"sh.{600000+i}", "updateDate": day} for i in range(300)]
-        with patch("review_close.rows", side_effect=lambda records: iter(records)):
+        with patch("review_api_market.rows", side_effect=lambda records: iter(records)):
             bs = Mock()
             bs.query_hs300_stocks.return_value = members
             self.assertEqual(len(csi_members(bs, day)), 300)

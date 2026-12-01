@@ -36,9 +36,7 @@ date_columns = {
 }
 window = lambda { |column| "`#{column}` >= '#{first_day}' AND `#{column}` < '#{last_day + 1}'" }
 filters = date_columns.transform_values(&window)
-%w[market_review_members market_review_studies].each do |table|
-  filters[table] = "day_id IN (SELECT id FROM market_review_days WHERE #{window.call('date')})"
-end
+filters['market_review_studies'] = "day_id IN (SELECT id FROM market_review_days WHERE #{window.call('date')})"
 filters['test_jy'] = %w[jy_buy_date jy_del_date].map do |column|
   "(`#{column}` REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND #{window.call(column)})"
 end.join(' OR ')

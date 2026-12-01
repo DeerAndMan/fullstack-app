@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
+from review_log import curl_get, step
 from build_market_review import SCOPE
 from sync_market_review import SERVER
 
@@ -20,7 +21,8 @@ def record(work, importer, row, kind, data):
     doc = dict(date=row["date"], batch=row["batch"], kind=kind, data=data)
     path.write_bytes(gzip.compress(json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()))
     if importer is not None:
-        subprocess.run([str(importer), "-study", str(path)], cwd=SERVER, check=True)
+        with step("归档 " + kind, "import-review -study"):
+            subprocess.run([str(importer), "-study", str(path)], cwd=SERVER, check=True)
 
 
 def candidate_evidence(symbol, name, bars):
@@ -121,11 +123,11 @@ def calculate_evidence(indices, targets, signal_days, traded, extra, names, part
 
 
 def industry_data(path):
-    raw = subprocess.check_output(["curl", "-fsS", "--compressed", "--max-time", "15",
-                                   "--retry", "1", PLATES + path])
+    raw = curl_get(PLATES + path, timeout=15, retry=True, compressed=True)
     return json.loads(raw)["data"]
 
 
+@step("核对行业成份与二十日涨幅")
 def sector_snapshot(day, calendar, eligible, hits):
     boards = industry_data(f"/rank?date1={day}&limit=500")
     if not boards or len(boards) >= 500 or len({b["plate_code"] for b in boards}) != len(boards):

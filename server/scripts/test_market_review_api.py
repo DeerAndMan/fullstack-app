@@ -46,7 +46,7 @@ class MarketAPITest(unittest.TestCase):
                 prefix.append(dict(quote, date=days[0]))
                 (root / f"{code}.gz").write_bytes(gzip.compress(json.dumps(history).encode()))
             changed = [dict(code="sh." + codes[0], dividOperateDate=days[1])]
-            with patch("review_close.rows", side_effect=[changed, prefix]):
+            with patch("review_api_market.rows", side_effect=[changed, prefix]):
                 result = rewind_windows(bs, root, target, daily, roster, days,
                                         {d: i for i, d in enumerate(days)}, {})
             self.assertEqual(set(result), set(daily) - {codes[0] + ".SH"})
@@ -221,7 +221,7 @@ class MarketAPITest(unittest.TestCase):
             query_daily_history_k_AStock=lambda _: [dict(date=day, code=active, tradestatus="1", volume="10")],
             query_all_stock=lambda _: [dict(code=code, tradeStatus="1") for code in (active, missing)],
         )
-        with patch("review_close.rows", side_effect=iter):
+        with patch("review_api_market.rows", side_effect=iter):
             with self.assertRaises(QuotesNotPublished):
                 published_quotes(bs, day, roster)
 
@@ -240,7 +240,7 @@ class MarketAPITest(unittest.TestCase):
             work = Path(tmp)
             target = work / "dated-window.json.gz"
             target.write_bytes(gzip.compress(json.dumps(expected).encode()))
-            with patch("review_close.rows", side_effect=iter), patch("review_close.subprocess.run") as importer:
+            with patch("review_api_market.rows", side_effect=iter), patch("review_close.subprocess.run") as importer:
                 actual = roll_published_windows(bs, work, "importer", target, {}, [], {}, day, {code: quote})
             self.assertEqual(actual, expected)
             importer.assert_not_called()
@@ -262,7 +262,7 @@ class MarketAPITest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
-            with patch("review_close.rows", side_effect=iter), \
+            with patch("review_api_market.rows", side_effect=iter), \
                     patch("review_close.subprocess.run", side_effect=export) as importer, \
                     patch("review_api_market.cold_window", return_value=[target_row]):
                 actual = roll_published_windows(bs, work, "importer", work/"day.gz", {code: {"ipoDate": days[0]}},

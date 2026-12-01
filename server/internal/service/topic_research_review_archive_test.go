@@ -46,40 +46,6 @@ func TestPublishedMarketReview(t *testing.T) {
 	if row.Up != d.Up || row.Highs != d.Highs || row.Above != d.Above || row.Eligible != d.Eligible {
 		t.Fatal("daily and timeline totals differ")
 	}
-	for metric, want := range map[string]int{"up": d.Up, "high": d.Highs, "csi": d.CSI, "all": d.Total} {
-		seen := map[string]bool{}
-		above, eligible := 0, 0
-		for page := 1; ; page++ {
-			members, total, err := repo.Members(ctx, d.ID, metric, "", page)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if int(total) != want {
-				t.Fatalf("%s total %d, want %d", metric, total, want)
-			}
-			for _, m := range members {
-				if seen[m.Symbol] {
-					t.Fatalf("%s duplicate: %s", metric, m.Symbol)
-				}
-				seen[m.Symbol] = true
-				if metric == "csi" && m.Above != nil {
-					eligible++
-					if *m.Above {
-						above++
-					}
-				}
-			}
-			if len(seen) == want {
-				break
-			}
-			if len(members) == 0 {
-				t.Fatalf("%s incomplete after %d pages", metric, page)
-			}
-		}
-		if metric == "csi" && (above != d.Above || eligible != d.Eligible) {
-			t.Fatalf("MA50 details %d/%d", above, eligible)
-		}
-	}
 	if row.Advice == nil || row.Advice.Market == "" || row.Advice.Buy == "" || row.Advice.Model == "" || row.Advice.GeneratedAt == "" {
 		t.Fatal("missing published AI advice")
 	}

@@ -71,28 +71,6 @@ func (h *MarketReviewHandler) Daily(ctx context.Context, c *app.RequestContext) 
 	response.OK(ctx, c, map[string]any{"day": day, "highDelta": delta})
 }
 
-func (h *MarketReviewHandler) Members(ctx context.Context, c *app.RequestContext) {
-	date, batch, metric := c.Query("date"), c.Query("batch"), c.Query("metric")
-	page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
-	_, dateErr := time.Parse(time.DateOnly, date)
-	knownMetric := slices.Contains([]string{"up", "high", "csi", "excluded", "all"}, metric)
-	if dateErr != nil || len(batch) != 64 || err != nil || page < 1 || page > 100000 || !knownMetric {
-		response.Fail(ctx, c, errcode.ErrBadRequest)
-		return
-	}
-	day, err := h.repo.Day(ctx, date, batch)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		response.Fail(ctx, c, errcode.ErrNotFound)
-		return
-	}
-	if err != nil {
-		response.Fail(ctx, c, errcode.ErrInternal)
-		return
-	}
-	rows, total, err := h.repo.Members(ctx, day.ID, metric, c.Query("search"), page)
-	writeMarketResult(ctx, c, map[string]any{"rows": rows, "total": total}, err)
-}
-
 func (h *MarketReviewHandler) Study(ctx context.Context, c *app.RequestContext) {
 	date, batch, kind := c.Query("date"), c.Query("batch"), c.Query("kind")
 	_, dateErr := time.Parse(time.DateOnly, date)
@@ -169,18 +147,9 @@ func (h *MarketReviewHandler) SaveNote(ctx context.Context, c *app.RequestContex
 		response.Fail(ctx, c, errcode.ErrBadRequest)
 		return
 	}
-	day, err := h.repo.Day(ctx, input.Date, "")
+	_, err := h.repo.Day(ctx, input.Date, "")
 	if err != nil {
 		writeMarketResult(ctx, c, nil, err)
-		return
-	}
-	members, _, err := h.repo.Members(ctx, day.ID, "all", input.Symbol, 1)
-	if err != nil {
-		writeMarketResult(ctx, c, nil, err)
-		return
-	}
-	if len(members) != 1 || members[0].Symbol != input.Symbol {
-		response.Fail(ctx, c, errcode.ErrBadRequest)
 		return
 	}
 	note := model.MarketReviewNote{UserID: middleware.GetUserID(c), Date: input.Date, Symbol: input.Symbol, Text: strings.TrimSpace(input.Text)}

@@ -117,7 +117,7 @@ func (s *TopicResearchService) reviewEvidence(ctx context.Context, question stri
 		ratio = fmt.Sprintf("%.2f%%", 100*float64(day.Above)/float64(day.Eligible))
 	}
 	r.Conclusion = fmt.Sprintf("%s 沪深 A 股上涨 %d 家，250 日新高 %d 家（合格 %d 家），沪深 300 的 50 日占比为 %s（%d/%d，成份 %d 家）。", day.Date, day.Up, day.Highs, day.HighEligible, ratio, day.Above, day.Eligible, day.CSI)
-	r.Sources = []ResearchSource{{ID: "R1", Provider: "复盘归档", Title: "收盘统计与逐股明细", URL: "/hotspots/review?date=" + day.Date, Kind: "original", Date: day.Date}}
+	r.Sources = []ResearchSource{{ID: "R1", Provider: "复盘归档", Title: "收盘统计", URL: "/hotspots/review?date=" + day.Date, Kind: "original", Date: day.Date}}
 	r.Notes = append(r.Notes, fmt.Sprintf("沪深当日股票池 %d 家，有当日成交日线 %d 家。新高窗口不足 %d 家，沪深 300 的 MA50 排除 %d 家。", day.Total, day.Traded, day.Traded-day.HighEligible, day.CSI-day.Eligible))
 	r.Notes = append(r.Notes, "按日涨跌幅计上涨；复权最高价严格突破此前 249 根有效日线；收盘严格高于含当日的 MA50。规则 "+day.Rule+"，批次 "+day.Batch)
 	if day.Source != "" {
@@ -142,46 +142,8 @@ func (s *TopicResearchService) reviewEvidence(ctx context.Context, question stri
 		s.studyReply(ctx, day, question, &r)
 		return r
 	}
-	metric := "high"
-	if strings.Contains(question, "新高") {
-		metric = "high"
-	} else if strings.Contains(question, "上涨") {
-		metric = "up"
-	} else if strings.Contains(question, "300") {
-		metric = "csi"
-	}
-	search := ""
-	if code := reviewStockCode.FindStringSubmatch(question); code != nil {
-		search = code[1]
-	}
-	if search != "" {
-		metric = "all"
-	}
-	if search != "" || strings.Contains(question, "哪些") || strings.Contains(question, "名单") {
-		rows, n, e := s.Reviews.Members(ctx, day.ID, metric, search, 1)
-		if e == nil {
-			codes := []string{}
-			for _, m := range rows {
-				label := m.Symbol + " " + m.Name
-				if search != "" {
-					if m.Change != nil {
-						label += fmt.Sprintf("，涨跌幅 %.2f%%", *m.Change)
-					}
-					if m.NewHigh != nil {
-						label += fmt.Sprintf("，当日最高 %.2f，前 249 根最高 %.4f", *m.High, *m.PreviousHigh)
-					}
-					if m.MA50 != nil {
-						label += fmt.Sprintf("，收盘 %.2f，MA50 %.4f", *m.Close, *m.MA50)
-					}
-					if m.Reason != "" {
-						label += "，" + m.Reason
-					}
-				}
-				codes = append(codes, label)
-			}
-			r.Notes = append(r.Notes, fmt.Sprintf("符合条件 %d 家，按代码列出前 %d 家：%s", n, len(codes), strings.Join(codes, "、")))
-			r.Conclusion += " " + r.Notes[len(r.Notes)-1]
-		}
+	if reviewStockCode.MatchString(question) || strings.Contains(question, "哪些") || strings.Contains(question, "名单") {
+		r.Conclusion += " 当日核心指标仅留存汇总，无法从该归档查询逐股名单。"
 	}
 	return r
 }

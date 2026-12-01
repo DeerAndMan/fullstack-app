@@ -4,6 +4,7 @@ import { Alert, Button } from "antd";
 import { z } from "zod";
 
 import { RequestGet, RequestPost } from "@/api/request-schema";
+import ReviewLogs from "./review-logs";
 import styles from "./review.module.css";
 
 const runSchema = z.object({
@@ -64,7 +65,7 @@ export default function ReviewUpdate({selectDate, requestedDate}: {selectDate: (
     if (observed.current === event || (!run.corePublished && watching.current !== run.id)) return;
     observed.current = event;
     void client.invalidateQueries({predicate: q => typeof q.queryKey[0] === "string" &&
-      ["review-dates","review-day","review-timeline","review-study","review-members"].includes(q.queryKey[0])});
+      ["review-dates","review-day","review-timeline","review-study"].includes(q.queryKey[0])});
     if (watching.current === run.id) {
       watching.current = undefined;
       if (run.corePublished || run.state === "done") selectDate(run.date);
@@ -86,6 +87,7 @@ export default function ReviewUpdate({selectDate, requestedDate}: {selectDate: (
         onClick={() => start.mutate()}>{supplementing ? "核心已更新" : "更新数据"}</Button>
       <Button loading={status.isFetching} disabled={start.isPending}
         onClick={() => void status.refetch()}>查看更新状态</Button>
+      <ReviewLogs date={selected}/>
     </div>
     <small aria-live="polite">{status.isError ? "无法读取更新服务状态" : start.isError ? "未能启动更新，请重试" :
       run?.state ? progress : status.data?.auto ? "交易日收盘后自动更新核心复盘" :

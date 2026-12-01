@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"fullstack-app/server/internal/model"
+	"fullstack-app/server/internal/reviewlog"
 	"fullstack-app/server/pkg/errcode"
 	"gorm.io/gorm"
 )
@@ -139,21 +140,9 @@ func (s *TopicResearchService) GenerateReviewAdvice(ctx context.Context, date, b
 			input[stage+"Count"] = len(list)
 		}
 	}
-	for attempt := 0; attempt < 2; attempt++ {
-		result, err = researchChat[model.ReviewAdvice](ctx, s.client, key, reviewAdvicePrompt, input, 900)
-		if err != nil {
-			return nil, err
-		}
-		copyText := result.Market + result.Buy
-		invalidTemperature := temperature == "中间区间" && strings.ContainsAny(copyText, "冷热冰沸")
-		invalidRecovery := !recovered && (strings.Contains(result.Market, "重返") || strings.Contains(result.Market, "重回"))
-		if !invalidTemperature && !invalidRecovery {
-			break
-		}
-		if attempt == 1 {
-			return nil, errors.New("AI advice conflicts with archived market rules")
-		}
-		input["修订要求"] = "只分析新高家数与行业方向，不评论ETF温度，不使用重返、重回。"
+	result, err = s.requestReviewAdvice(ctx, key, input, temperature, recovered)
+	if err != nil {
+		return nil, err
 	}
 	for _, field := range []*string{&result.Market, &result.Buy, &result.AverageState, &result.StyleBias, &result.SectorState} {
 		*field = strings.TrimSpace(*field)
@@ -185,4 +174,32 @@ func (s *TopicResearchService) GenerateReviewAdvice(ctx context.Context, date, b
 	}
 	err = json.Unmarshal(raw, &result)
 	return &result, err
+}
+
+func (s *TopicResearchService) requestReviewAdvice(ctx context.Context, key string, input map[string]any, temperature string, recovered bool) (model.ReviewAdvice, error) {
+	for attempt := 0; ; attempt++ {
+		name := "生成 AI 建议"
+		if attempt > 0 {
+			name = "重试 · 上次建议与归档规则冲突"
+		}
+		finish := reviewlog.BeginDeepSeek(ctx, name)
+		result, usage, err := researchChatWithUsage[model.ReviewAdvice](ctx, s.client, key, reviewAdvicePrompt, input, 900)
+		if err != nil {
+			finish(err, usage)
+			return result, err
+		}
+		copyText := result.Market + result.Buy
+		invalidTemperature := temperature == "中间区间" && strings.ContainsAny(copyText, "冷热冰沸")
+		invalidRecovery := !recovered && (strings.Contains(result.Market, "重返") || strings.Contains(result.Market, "重回"))
+		if !invalidTemperature && !invalidRecovery {
+			finish(nil, usage)
+			return result, nil
+		}
+		err = errors.New("AI advice conflicts with archived market rules")
+		finish(err, usage)
+		if attempt == 1 {
+			return result, err
+		}
+		input["修订要求"] = "只分析新高家数与行业方向，不评论ETF温度，不使用重返、重回。"
+	}
 }

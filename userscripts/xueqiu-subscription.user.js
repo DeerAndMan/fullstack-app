@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         订阅数据
 // @namespace    http://tampermonkey.net/
-// @version      2026-11-24.1
+// @version      2026-11-25.1
 // @description  雪球的一些功能
 // @author       You
 // @match        https://xueqiu.com/*
 // @match        https://www.xueqiu.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=undefined.localhost
 // @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
 // @connect      api.fuguilu.dpdns.org
 // @require      https://lf26-cdn-tos.bytecdntp.com/cdn/expire-1-M/jquery/3.2.1/jquery.min.js
 // @require      https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js
@@ -29,7 +30,10 @@
 
 const BOX_STORAGE_KEY = "xueqiu_drag_box_config";
 const CONSOLE_BOX_STORAGE_KEY = "xueqiu_console_box_config";
-const TIMELINE_UPLOAD_URL = "https://api.fuguilu.dpdns.org/api/v1/theme-contents/batch";
+const TIMELINE_UPLOAD_ENDPOINTS = [
+  { name: "本地", url: "http://127.0.0.1:6767/api/v1/theme-contents/batch" },
+  { name: "远程", url: "https://api.fuguilu.dpdns.org/api/v1/theme-contents/batch" },
+];
 const _originalFetch = window.fetch.bind(window); // 保存原始 fetch，避免被拦截器捕获
 
 const injectTailwind = () => {
@@ -157,7 +161,7 @@ let unreadTriggerCount = 0; // 未读数触发累计计数，满 10 次自动刷
 // 将状态挂载到全局，确保拦截器能正确访问
 window._xq_automation_enabled = true;
 
-// 每次自动刷新只提交一批，订阅筛选由服务端处理。
+// 每次自动刷新向两个服务端各提交同一批数据，由各自的服务端筛选订阅。
 const sendHomeTimelineToBackend = (homeTimeline) => {
   if (!Array.isArray(homeTimeline) || homeTimeline.length === 0) return;
   if (typeof GM_xmlhttpRequest !== "function") {
@@ -165,26 +169,34 @@ const sendHomeTimelineToBackend = (homeTimeline) => {
     return;
   }
 
-  GM_xmlhttpRequest({
-    method: "POST",
-    url: TIMELINE_UPLOAD_URL,
-    anonymous: true,
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    data: JSON.stringify({ home_timeline: homeTimeline }),
-    responseType: "json",
-    timeout: 15000,
-    onload({ status, response }) {
-      const count = response?.data?.count;
-      if (status !== 200 || response?.code !== 0 || !Number.isInteger(count) || count < 0) {
-        console.warn("[自动化] 订阅数据上传失败", status, response?.code);
-        return;
-      }
-      console.log(`[自动化] 已提交 ${homeTimeline.length} 条，服务端匹配订阅 ${count} 条`);
-    },
-    onerror: () => console.warn("[自动化] 订阅数据上传失败，请检查网络"),
-    ontimeout: () => console.warn("[自动化] 订阅数据上传超时"),
-    onabort: () => console.warn("[自动化] 订阅数据上传已取消"),
-  });
+  const payload = JSON.stringify({ home_timeline: homeTimeline });
+  for (const { name, url } of TIMELINE_UPLOAD_ENDPOINTS) {
+    const label = `[自动化][${name}]`;
+    try {
+      GM_xmlhttpRequest({
+        method: "POST",
+        url,
+        anonymous: true,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        data: payload,
+        responseType: "json",
+        timeout: 15000,
+        onload({ status, response }) {
+          const count = response?.data?.count;
+          if (status !== 200 || response?.code !== 0 || !Number.isInteger(count) || count < 0) {
+            console.warn(label + " 订阅数据上传失败", status, response?.code);
+            return;
+          }
+          console.log(`${label} 已提交 ${homeTimeline.length} 条，服务端匹配订阅 ${count} 条`);
+        },
+        onerror: () => console.warn(label + " 订阅数据上传失败，请检查网络"),
+        ontimeout: () => console.warn(label + " 订阅数据上传超时"),
+        onabort: () => console.warn(label + " 订阅数据上传已取消"),
+      });
+    } catch (error) {
+      console.warn(label + " 订阅数据请求未发出", error);
+    }
+  }
 };
 
 const handleSideEffectAutomation = (url, responseData) => {

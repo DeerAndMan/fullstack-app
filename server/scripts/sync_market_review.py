@@ -9,6 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from review_log import error_reason, step
 from review_quote_sources import QuotesNotPublished, SOURCES, options
 
 SERVER = Path(__file__).resolve().parents[1]
@@ -44,11 +45,12 @@ def main():
     state = SERVER.parent / "tmp"
     state.mkdir(exist_ok=True)
     with (state / "market-review.lock").open("a") as lock, tempfile.TemporaryDirectory(prefix="market-review-") as folder:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print("REVIEW 正在等待其他复盘任务释放归档锁", flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with step("获取复盘归档锁", "flock"):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("REVIEW 正在等待其他复盘任务释放归档锁", flush=True)
+                fcntl.flock(lock, fcntl.LOCK_EX)
         work = Path(folder)
         importer = work / "import-review"
         env = os.environ.copy()
@@ -56,10 +58,12 @@ def main():
         if installed := os.environ.get("REVIEW_IMPORTER"):
             importer = Path(installed).resolve()
         else:
-            subprocess.run(["go", "build", "-o", str(importer), "./cmd/import-review"], cwd=SERVER, env=env, check=True)
+            with step("编译归档程序", "go build ./cmd/import-review"):
+                subprocess.run(["go", "build", "-o", str(importer), "./cmd/import-review"], cwd=SERVER, env=env, check=True)
         try:
             print("REVIEW 核对交易日和已归档数据", flush=True)
-            from review_close import sync_public, sync_baostock
+            with step("加载复盘计算模块", "import review_close"):
+                from review_close import sync_public, sync_baostock
             if args.provider == "public":
                 completed = sync_public(work, state, end, importer, warm_only=args.prewarm,
                                         core_only=args.core_only, scheduled=args.scheduled)
@@ -70,8 +74,8 @@ def main():
         except QuotesNotPublished as error:
             print("REVIEW " + str(error), flush=True)
             raise SystemExit(75)
-        except ValueError as error:
-            print("REVIEW " + str(error), flush=True)
+        except Exception as error:
+            print("REVIEW " + error_reason(error), flush=True)
             raise
 
 

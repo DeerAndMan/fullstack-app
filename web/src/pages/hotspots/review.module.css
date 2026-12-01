@@ -122,3 +122,8 @@
 .updateBox small { opacity: .75; }
 
 .refreshNotice { margin-bottom: 12px; }
+
+.logBody { display: grid; gap: 12px; margin-top: 16px; }
+.logBody p { margin: 0; }
+.logStep { overflow-wrap: anywhere; }
+.logStep small { display: block; color: var(--ant-color-text-secondary, #666); }

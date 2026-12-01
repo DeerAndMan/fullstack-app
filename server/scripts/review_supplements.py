@@ -7,14 +7,15 @@ from decimal import Decimal
 from fractions import Fraction
 from urllib.parse import urlencode
 
+from review_log import child_env, curl_get, step
+
 BEIJING_API = "https://api.zizizaizai.com/v3/market/kline/day"
 
 
 def market_snapshot(stamp):
     url = BEIJING_API + "?" + urlencode(dict(trade_date=stamp, candle_mode=0, limit=8000))
     try:
-        raw = subprocess.check_output(["curl", "-fsS", "--compressed", "--retry", "1",
-                                       "--max-time", "35", "--retry-max-time", "40", url], stderr=subprocess.PIPE)
+        raw = curl_get(url, timeout=35, retry=True, compressed=True, retry_window=40)
         response = json.loads(raw, parse_float=Decimal)
         data = response["data"]
         if response["code"] != 200 or not isinstance(data["list"], list) or data["count"] != len(data["list"]):
@@ -62,6 +63,7 @@ def beijing_window(snapshot, window):
     return True, True
 
 
+@step("核对北交所一年新高")
 def beijing_highs(importer, day, core_codes):
     stamp = day.replace("-", "")
     data = market_snapshot(stamp)
@@ -78,7 +80,8 @@ def beijing_highs(importer, day, core_codes):
     def group(rows):
         codes = [r["ts_code"] for r in rows]
         try:
-            raw = subprocess.check_output([str(importer), "-beijing-bars", day, *codes], timeout=100)
+            with step(f"北交所日线 {codes[0]} 等 {len(codes)} 只", "import-review -beijing-bars") as parent:
+                raw = subprocess.check_output([str(importer), "-beijing-bars", day, *codes], timeout=100, env=child_env(parent))
         except subprocess.SubprocessError as exc:
             raise ValueError(f"通达信北交所日线或除权数据读取失败（{codes[0]} 等 {len(codes)} 只）") from exc
         windows = json.loads(raw, parse_float=Decimal)
@@ -101,8 +104,10 @@ def beijing_highs(importer, day, core_codes):
                 listed=len(listed), traded=len(active), eligible=eligible, highs=len(hits), hits=sorted(hits))
 
 
+@step("核对平均股价与近期新高")
 def style_snapshot(importer, day, calendar):
-    raw = subprocess.check_output([str(importer), "-style-bars", day], timeout=80)
+    with step("读取风格指数日线", "import-review -style-bars") as parent:
+        raw = subprocess.check_output([str(importer), "-style-bars", day], timeout=80, env=child_env(parent))
     series = json.loads(raw)
     observations = []
     for code in ("880003", "880865"):

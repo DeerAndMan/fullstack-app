@@ -11,8 +11,9 @@ from pathlib import Path
 from time import perf_counter
 
 from build_market_review import SCOPE, VERSION, update_window
-from review_api_market import bar, cold_window, quote_window, quoted, rows, stock_evidence, symbol
+from review_api_market import bar, cold_window, quote_window, quoted, query_rows, stock_evidence, symbol
 from review_public_quotes import close_quotes
+from review_log import child_env, step
 from review_quote_sources import QuotesNotPublished, SOURCES
 from review_studies import record, sector_snapshot
 from review_supplements import beijing_highs, style_snapshot
@@ -27,28 +28,29 @@ def login_baostock(bs, stage):
     previous = socket.getdefaulttimeout()
     try:
         socket.setdefaulttimeout(30)
-        reply = bs.login()
+        with step(stage, "BaoStock.login"):
+            reply = bs.login()
+            if reply.error_code != "0":
+                raise ValueError(f"BaoStock {stage}登录失败（{reply.error_code}，{reply.error_msg}）")
     finally:
         socket.setdefaulttimeout(previous)
-    if reply.error_code != "0":
-        raise ValueError(f"BaoStock {stage}登录失败（{reply.error_code}，{reply.error_msg}）")
 
 
 def market_roster(bs, day):
-    return {symbol(r["code"]): r for r in rows(bs.query_stock_basic()) if r["ipoDate"]
+    return {symbol(r["code"]): r for r in query_rows(bs, "query_stock_basic") if r["ipoDate"]
             and r["ipoDate"] <= day and (not r["outDate"] or r["outDate"] >= day)
             and SCOPE.fullmatch(symbol(r["code"]))}
 
 
 def published_quotes(bs, day, roster):
     daily = {}
-    for row in rows(bs.query_daily_history_k_AStock(day)):
+    for row in query_rows(bs, "query_daily_history_k_AStock", day):
         code = symbol(row["code"])
         if code in roster and quoted(row):
             if row["date"] != day or code in daily:
                 raise ValueError(f"{day} BaoStock 日线日期或代码异常 {code}")
             daily[code] = row
-    active = {symbol(r["code"]) for r in rows(bs.query_all_stock(day))
+    active = {symbol(r["code"]) for r in query_rows(bs, "query_all_stock", day)
               if r["tradeStatus"] == "1" and symbol(r["code"]) in roster}
     if not active or active != daily.keys():
         raise QuotesNotPublished(f"BaoStock {day} 有效成交名单与日线未齐")
@@ -63,18 +65,24 @@ def compare_baostock(bs, day, roster, active):
     try:
         login_baostock(bs, "收盘核对")
         try:
-            reference = historical_references(published_quotes(bs, day, roster))
+            with step("盘后交叉核对", "BaoStock"):
+                reference = historical_references(published_quotes(bs, day, roster))
         finally:
-            bs.logout()
+            with step("结束行情会话", "BaoStock.logout"):
+                bs.logout()
     except (OSError, ValueError) as exc:
         print(f"{day} BaoStock 盘后交叉核对待完成，{exc}", file=sys.stderr, flush=True)
         return
-    different = active.keys() ^ reference.keys()
-    for code in active.keys() & reference.keys():
-        if active[code][1] != reference[code][1].quantize(CENT):
-            different.add(code)
-    if different:
-        print(f"{day} BaoStock 盘后交叉核对，{len(different)} 只股票的成交状态或收盘价需复核", file=sys.stderr, flush=True)
+    try:
+        with step("比对成交名单与收盘价"):
+            different = active.keys() ^ reference.keys()
+            for code in active.keys() & reference.keys():
+                if active[code][1] != reference[code][1].quantize(CENT):
+                    different.add(code)
+            if different:
+                raise ValueError(f"{len(different)} 只股票的成交状态或收盘价需复核")
+    except ValueError as exc:
+        print(f"{day} BaoStock 盘后交叉核对，{exc}", file=sys.stderr, flush=True)
     else:
         print(f"{day} BaoStock 盘后交叉核对完成，{len(active)} 只股票收盘价与有效成交名单一致", file=sys.stderr, flush=True)
 
@@ -91,6 +99,7 @@ def save_gzip_json(destination, value):
             path.unlink(missing_ok=True)
 
 
+@step("交易日历、股票名册与指数基准")
 def market_inputs(bs, day, path):
     if path.exists():
         with gzip.open(path, "rt") as file:
@@ -99,7 +108,7 @@ def market_inputs(bs, day, path):
 
     login_baostock(bs, "静态股票资料")
     try:
-        calendar = [r["calendar_date"] for r in rows(bs.query_trade_dates("1990-12-19", day))
+        calendar = [r["calendar_date"] for r in query_rows(bs, "query_trade_dates", "1990-12-19", day)
                     if r["is_trading_day"] == "1"]
         if calendar != sorted(set(calendar)) or len(calendar) < 21:
             raise ValueError("交易日历不完整")
@@ -109,16 +118,18 @@ def market_inputs(bs, day, path):
         if not roster:
             raise ValueError("沪深上市股票名单为空")
         sessions = calendar[-21:-1]
-        prices = {r["date"]: float(r["close"]) for r in rows(bs.query_history_k_data_plus(
-            "sh.000300", "date,close", sessions[0], sessions[-1], "d", "3"))}
+        prices = {r["date"]: float(r["close"]) for r in query_rows(bs, "query_history_k_data_plus",
+            "sh.000300", "date,close", sessions[0], sessions[-1], "d", "3")}
         if prices.keys() != set(sessions) or any(p <= 0 for p in prices.values()):
             raise ValueError("BaoStock 沪深300指数历史收盘不完整")
         save_gzip_json(path, (calendar, roster, prices))
         return calendar, roster, prices
     finally:
-        bs.logout()
+        with step("结束行情会话", "BaoStock.logout"):
+            bs.logout()
 
 
+@step("计算并发布核心复盘")
 def build_core(work, importer, day, previous, roster, active, windows, csi, index, prior, source, existing=None):
     started = perf_counter()
     members = []
@@ -161,11 +172,13 @@ def build_core(work, importer, day, previous, roster, active, windows, csi, inde
         style = archived_style(importer, batch)
     else:
         record(work, None, batch, "style", style)
-        subprocess.run([str(importer), "-core", str(archive)], cwd=SERVER, check=True)
+        with step("写入核心归档", "import-review -core"):
+            subprocess.run([str(importer), "-core", str(archive)], cwd=SERVER, check=True)
     print(f"REVIEW CORE {day} 核心复盘已发布，计算及归档 {perf_counter()-started:.1f} 秒", flush=True)
     return batch, members, changes, amount, style, kinds
 
 
+@step("读取风格归档", "import-review -read-style")
 def archived_style(importer, batch):
     return json.loads(subprocess.check_output([str(importer), "-read-style", batch["date"], batch["batch"]], cwd=SERVER))
 
@@ -194,10 +207,12 @@ def finish_studies(work, importer, day, calendar, indices, windows, core, refres
         finish_market_studies(work, importer, day, calendar, indices, windows, batch, members, changes, amount, kinds)
     if "advice-v3" not in kinds:
         print("REVIEW 正在生成当日 AI 复盘建议", flush=True)
-        subprocess.run([str(importer), "-advice", day], cwd=SERVER, check=True)
+        with step("生成并保存 AI 建议", "import-review -advice") as parent:
+            subprocess.run([str(importer), "-advice", day], cwd=SERVER, check=True, env=child_env(parent))
     return pending
 
 
+@step("计算个股形态与行业容量")
 def finish_market_studies(work, importer, day, calendar, indices, windows, batch, members, changes, amount, kinds):
     previous = calendar[indices[day]-1]
     eligible, hits, patterns = set(), set(), []
@@ -248,10 +263,10 @@ def rewind_windows(bs, cache, day, daily, roster, calendar, indices, actions):
             continue
         stamp, following = calendar[i:i+2]
         print(f"REVIEW {day} 正在按交易日补齐历史窗口，{stamp} 共 {len(group)} 只", flush=True)
-        changed = {symbol(r["code"]) for r in rows(bs.query_daily_adjust_factor(following))
+        changed = {symbol(r["code"]) for r in query_rows(bs, "query_daily_adjust_factor", following)
                    if r["dividOperateDate"] == following}
         matched = set()
-        for r in rows(bs.query_daily_history_k_AStock(stamp)):
+        for r in query_rows(bs, "query_daily_history_k_AStock", stamp):
             code = symbol(r["code"])
             if code not in group or code in changed or not quoted(r):
                 continue
@@ -270,8 +285,9 @@ def rewind_windows(bs, cache, day, daily, roster, calendar, indices, actions):
     return completed
 
 
+@step("更新历史窗口缓存")
 def roll_published_windows(bs, work, importer, target, roster, calendar, indices, day, daily):
-    actions = {symbol(r["code"]): Decimal(r["backAdjustFactor"]) for r in rows(bs.query_daily_adjust_factor(day))
+    actions = {symbol(r["code"]): Decimal(r["backAdjustFactor"]) for r in query_rows(bs, "query_daily_adjust_factor", day)
                if r["dividOperateDate"] == day}
     if target.exists():
         with gzip.open(target, "rt") as file:
@@ -285,7 +301,8 @@ def roll_published_windows(bs, work, importer, target, roster, calendar, indices
 
     cache = work / "windows"
     cache.mkdir()
-    subprocess.run([str(importer), "-read-quote-cache", str(cache)], cwd=SERVER, check=True)
+    with step("读取历史窗口", "import-review -read-quote-cache"):
+        subprocess.run([str(importer), "-read-quote-cache", str(cache)], cwd=SERVER, check=True)
     prepared = rewind_windows(bs, cache, day, daily, roster, calendar, indices, actions)
     pending = []
     previous = calendar[indices[day]-1]
@@ -306,16 +323,19 @@ def roll_published_windows(bs, work, importer, target, roster, calendar, indices
         if latest <= day:
             pending.append(str(path))
         if len(pending) >= 128:
-            subprocess.run([str(importer), "-write-quote-cache", *pending], cwd=SERVER, check=True)
+            with step("写入历史窗口", "import-review -write-quote-cache"):
+                subprocess.run([str(importer), "-write-quote-cache", *pending], cwd=SERVER, check=True)
             pending.clear()
         if len(prepared) % 128 == 0:
             print(f"REVIEW {day} 历史日线已核验 {len(prepared)}/{len(daily)} 家", flush=True)
     if pending:
-        subprocess.run([str(importer), "-write-quote-cache", *pending], cwd=SERVER, check=True)
+        with step("写入历史窗口", "import-review -write-quote-cache"):
+            subprocess.run([str(importer), "-write-quote-cache", *pending], cwd=SERVER, check=True)
     save_gzip_json(target, prepared)
     return prepared
 
 
+@step("准备历史日线窗口")
 def prepare_windows(bs, work, importer, target, roster, calendar, indices):
     """Warm from BaoStock's published previous session and reuse the rolling DB cache."""
     if target.exists():
@@ -327,11 +347,13 @@ def prepare_windows(bs, work, importer, target, roster, calendar, indices):
         daily = published_quotes(bs, previous, roster)
         return roll_published_windows(bs, work, importer, target, roster, calendar, indices, previous, daily)
     finally:
-        bs.logout()
+        with step("结束行情会话", "BaoStock.logout"):
+            bs.logout()
 
 
+@step("校验沪深 300 成份")
 def csi_members(bs, day):
-    members = list(rows(bs.query_hs300_stocks(date=day)))
+    members = list(query_rows(bs, "query_hs300_stocks", date=day))
     codes = {symbol(r["code"]) for r in members}
     if (len(members) != 300 or len(codes) != 300 or not all(SCOPE.fullmatch(c) for c in codes)
             or any(not r["updateDate"] or r["updateDate"] > day for r in members)):
@@ -340,7 +362,8 @@ def csi_members(bs, day):
 
 
 def sync_baostock(work, state, end, importer, *, core_only=False):
-    import baostock as bs
+    with step("加载 BaoStock SDK", "import baostock"):
+        import baostock as bs
 
     started = perf_counter()
     day = end.isoformat()
@@ -355,7 +378,7 @@ def sync_baostock(work, state, end, importer, *, core_only=False):
         print(f"REVIEW {day} 核对 BaoStock 收盘日线与成交名单", flush=True)
         daily = published_quotes(bs, day, roster)
         csi = csi_members(bs, day)
-        prices_today = list(rows(bs.query_history_k_data_plus("sh.000300", "date,close", day, day, "d", "3")))
+        prices_today = list(query_rows(bs, "query_history_k_data_plus", "sh.000300", "date,close", day, day, "d", "3"))
         if len(prices_today) != 1 or prices_today[0]["date"] != day:
             raise QuotesNotPublished(f"BaoStock {day} 沪深300收盘尚未齐备")
         csi_close = Decimal(prices_today[0]["close"])
@@ -364,9 +387,11 @@ def sync_baostock(work, state, end, importer, *, core_only=False):
         windows = roll_published_windows(bs, work, importer, state / f"{day}.json.gz",
                                          roster, calendar, indices, day, daily)
     finally:
-        bs.logout()
+        with step("结束行情会话", "BaoStock.logout"):
+            bs.logout()
 
-    coverage = json.loads(subprocess.check_output([str(importer), "-studies"], cwd=SERVER)) or []
+    with step("查询已归档专题", "import-review -studies"):
+        coverage = json.loads(subprocess.check_output([str(importer), "-studies"], cwd=SERVER)) or []
     prior = next((r for r in coverage if r["date"] == previous), {})
     index = dict(close=float(csi_close), previous=prices[previous], previous20High=max(prices.values()), divergence=None)
     print(f"REVIEW {day} 收盘行情和历史窗口已核对，耗时 {perf_counter()-started:.1f} 秒", flush=True)
@@ -388,6 +413,7 @@ def complete_close(work, importer, end, calendar, indices, windows, core, verify
         raise SystemExit(77)
 
 
+@step("衔接复权日线")
 def append_close(day, roster, active, snapshots, prepared):
     windows = {}
     for code, (reference, _) in active.items():
@@ -407,16 +433,19 @@ def append_close(day, roster, active, snapshots, prepared):
 
 
 def sync_public(work, state, end, importer, *, warm_only=False, core_only=False, scheduled=False):
-    import baostock as bs
+    with step("加载 BaoStock SDK", "import baostock"):
+        import baostock as bs
 
     started = perf_counter()
     day = end.isoformat()
     state = state / "review-public-windows"
     if scheduled and (state / f"{day}.manual").exists():
+        print("REVIEW 已预留为手动更新", flush=True)
         return False
     calendar, roster, prices = market_inputs(bs, day, state / f"roster-{day}.json.gz")
     if day not in calendar:
         if scheduled:
+            print("REVIEW 当天休市", flush=True)
             return False
         raise ValueError(f"{day} 不是交易日")
     indices = {d: i for i, d in enumerate(calendar)}
@@ -429,11 +458,13 @@ def sync_public(work, state, end, importer, *, warm_only=False, core_only=False,
                 old.unlink(missing_ok=True)
         return
 
-    coverage = json.loads(subprocess.check_output([str(importer), "-studies"], cwd=SERVER)) or []
+    with step("查询已归档专题", "import-review -studies"):
+        coverage = json.loads(subprocess.check_output([str(importer), "-studies"], cwd=SERVER)) or []
     archived = {r["date"]:r for r in coverage}
     if scheduled and STUDIES <= set(archived.get(day, {}).get("kinds", "").split(",")):
         study = archived_style(importer, archived[day])
         if study.get("beijing") is not None and study.get("spread") is not None:
+            print("REVIEW 当日数据已完整归档", flush=True)
             return False
     print(f"REVIEW {day} 核对上一交易日的历史窗口", flush=True)
     prepared = prepare_windows(bs, work, importer, cache, roster, calendar, indices)
@@ -450,7 +481,8 @@ def sync_public(work, state, end, importer, *, warm_only=False, core_only=False,
             prepared[code] = cold_window(bs, exchange_code, previous, roster[code]["ipoDate"], calendar, indices,
                                          through=True)
     finally:
-        bs.logout()
+        with step("结束行情会话", "BaoStock.logout"):
+            bs.logout()
     windows = append_close(day, roster, active, snapshots, prepared)
     index = dict(close=float(csi_close), previous=prices[previous], previous20High=max(prices.values()),
                  divergence=None)

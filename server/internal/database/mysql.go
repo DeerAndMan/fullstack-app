@@ -57,7 +57,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.JyData{},
 		&model.TradeDailySummary{},
 		&model.MarketReviewDay{},
-		&model.MarketReviewMember{},
 		&model.MarketReviewStudy{},
 		&model.MarketReviewNote{},
 		&model.TopicResearchSkillGroup{},

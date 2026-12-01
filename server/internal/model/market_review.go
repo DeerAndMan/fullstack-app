@@ -19,21 +19,3 @@ type MarketReviewDay struct {
 	Eligible     int    `json:"eligible"`
 	Above        int    `json:"above"`
 }
-
-type MarketReviewMember struct {
-	DayID        uint64   `gorm:"primaryKey;autoIncrement:false" json:"-"`
-	Symbol       string   `gorm:"size:12;primaryKey" json:"symbol"`
-	Name         string   `gorm:"size:80" json:"name"`
-	CSI          bool     `json:"csi"`
-	Bars         int      `json:"bars"`
-	Change       *float64 `json:"change,omitempty"`
-	Close        *float64 `json:"close,omitempty"`
-	High         *float64 `json:"high,omitempty"`
-	Factor       *float64 `json:"factor,omitempty"`
-	PreviousHigh *float64 `json:"previousHigh,omitempty"`
-	PeakDate     string   `gorm:"size:10" json:"peakDate,omitempty"`
-	NewHigh      *bool    `json:"newHigh,omitempty"`
-	MA50         *float64 `json:"ma50,omitempty"`
-	Above        *bool    `json:"above,omitempty"`
-	Reason       string   `gorm:"size:100" json:"reason,omitempty"`
-}

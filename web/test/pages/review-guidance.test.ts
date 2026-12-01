@@ -9,14 +9,14 @@ describe("收盘观察规则", () => {
     expect(result.others.map(rule => rule.title)).toEqual(["普跌中仍有新高股增加", "沪深 300 均线上方成份偏少"]);
   });
   it("treats the boundary values as neutral and checks an actual recovery", () => {
-    expect(reviewGuidance(day, 0).focus.metric).toBeNull();
-    expect(reviewGuidance({...day, above: 210}, 0).focus.metric).toBeNull();
+    expect(reviewGuidance(day, 0).focus.title).toBe("观察行业前排的持续性");
+    expect(reviewGuidance({...day, above: 210}, 0).focus.title).toBe("观察行业前排的持续性");
     expect(reviewGuidance({...day, highs: 21}, 1).focus.title).toBe("新高家数重新超过 20");
-    expect(reviewGuidance({...day, highs: 22}, 1).focus.metric).toBeNull();
+    expect(reviewGuidance({...day, highs: 22}, 1).focus.title).toBe("观察行业前排的持续性");
   });
   it("keeps missing samples out of signals", () => {
     const result = reviewGuidance({...day, eligible: 0, highEligible: 0, highs: 0}, null);
-    expect(result.focus.metric).toBeNull();
+    expect(result.focus.title).toBe("观察行业前排的持续性");
     expect(result.gaps).toContain("前日变化不可比");
   });
 });

@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"time"
 
+	"fullstack-app/server/internal/reviewlog"
+
 	"github.com/injoyai/ios"
 	"github.com/injoyai/tdx"
 	"github.com/injoyai/tdx/protocol"
@@ -19,20 +21,26 @@ type styleBar struct {
 	Close float64 `json:"close"`
 }
 
-func dialQuote(host string) (*tdx.Client, error) {
+func dialQuote(host string, previousErr error) (*tdx.Client, error) {
 	dial := func(ctx context.Context) (ios.ReadWriteCloser, string, error) {
 		d := net.Dialer{Timeout: 4 * time.Second}
 		conn, err := d.DialContext(ctx, "tcp", host)
 		return conn, host, err
 	}
-	return tdx.DialWith(dial, tdx.WithDebug(false))
+	name := "连接行情服务器"
+	if previousErr != nil {
+		name += " · 上一台失败：" + previousErr.Error()
+	}
+	return reviewlog.Call(name, "TDX "+host, func() (*tdx.Client, error) {
+		return tdx.DialWith(dial, tdx.WithDebug(false))
+	})
 }
 
 var quoteHosts = []string{"116.205.183.150:7709", "116.205.171.132:7709", "111.230.186.52:7709"}
 
 // Read a dated window from a single quote server so both indices use the same feed.
-func indexWindows(host, date string) (map[string][]styleBar, error) {
-	client, err := dialQuote(host)
+func indexWindows(host, date string, previousErr error) (map[string][]styleBar, error) {
+	client, err := dialQuote(host, previousErr)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +50,9 @@ func indexWindows(host, date string) (map[string][]styleBar, error) {
 		const page = 500
 		var bars []styleBar
 		for offset := 0; offset < 32000 && len(bars) < 250; offset += page {
-			response, err := client.GetIndexDay("sh"+code, uint16(offset), page)
+			response, err := reviewlog.Call(fmt.Sprintf("%s 偏移 %d", code, offset), "TDX "+host+" GetIndexDay", func() (*protocol.KlineResp, error) {
+				return client.GetIndexDay("sh"+code, uint16(offset), page)
+			})
 			if err != nil {
 				return nil, err
 			}
@@ -73,7 +83,7 @@ func writeStyleBars(date string) error {
 	var err error
 	for _, host := range quoteHosts {
 		var bars map[string][]styleBar
-		bars, err = indexWindows(host, date)
+		bars, err = indexWindows(host, date, err)
 		if err == nil {
 			return json.NewEncoder(os.Stdout).Encode(bars)
 		}
@@ -92,12 +102,14 @@ type equityWindow struct {
 	Actions []*protocol.XRXD `json:"actions"`
 }
 
-func beijingWindow(client *tdx.Client, symbol, date string) (equityWindow, error) {
+func beijingWindow(client *tdx.Client, host, symbol, date string) (equityWindow, error) {
 	result := equityWindow{}
 	code := "bj" + symbol[:6]
 	const page = 500
 	for offset := 0; offset < 32000 && len(result.Bars) < 250; offset += page {
-		resp, err := client.GetKlineDay(code, uint16(offset), page)
+		resp, err := reviewlog.Call(fmt.Sprintf("%s 偏移 %d", code, offset), "TDX "+host+" GetKlineDay", func() (*protocol.KlineResp, error) {
+			return client.GetKlineDay(code, uint16(offset), page)
+		})
 		if err != nil {
 			return result, err
 		}
@@ -120,7 +132,9 @@ func beijingWindow(client *tdx.Client, symbol, date string) (equityWindow, error
 		return result, nil
 	}
 	result.Bars = result.Bars[len(result.Bars)-250:]
-	events, err := client.GetGbbq(code)
+	events, err := reviewlog.Call(code, "TDX "+host+" GetGbbq", func() (*protocol.GbbqResp, error) {
+		return client.GetGbbq(code)
+	})
 	if err != nil {
 		return result, err
 	}
@@ -149,7 +163,7 @@ func writeBeijingBars(date string, symbols []string) error {
 	windows := make(map[string]equityWindow)
 	var lastErr error
 	for _, host := range quoteHosts {
-		client, err := dialQuote(host)
+		client, err := dialQuote(host, lastErr)
 		if err != nil {
 			lastErr = err
 			continue
@@ -158,7 +172,7 @@ func writeBeijingBars(date string, symbols []string) error {
 			if _, ok := windows[s]; ok {
 				continue
 			}
-			w, err := beijingWindow(client, s, date)
+			w, err := beijingWindow(client, host, s, date)
 			if err != nil {
 				lastErr = fmt.Errorf("%s: %w", s, err)
 				break

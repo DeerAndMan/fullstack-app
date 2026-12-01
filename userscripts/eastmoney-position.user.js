@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         自动刷新 东方
 // @namespace    http://tampermonkey.net/
-// @version      0.2
+// @version      0.3
 // @description  自动刷新页面
 // @author       You
 // @match        https://jywg.18.cn/Search/Position
 // @icon         data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==
 // @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
 // @connect      api.fuguilu.dpdns.org
 // @require      https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js
 /* globals jQuery, $, waitForKeyElements */
@@ -71,6 +72,38 @@
   /** 定时器 */
   let interVal = 0;
 
+  const assetEndpoints = [
+    { name: "本地", url: "http://127.0.0.1:6767/energy/asset" },
+    { name: "远程", url: "https://api.fuguilu.dpdns.org/api/v1/energy/asset" },
+  ];
+
+  function uploadAssets(data) {
+    const payload = JSON.stringify(data);
+    for (const { name, url } of assetEndpoints) {
+      const label = name + "资产和持仓上传";
+      try {
+        GM_xmlhttpRequest({
+          method: "POST",
+          url,
+          anonymous: true,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          data: payload,
+          responseType: "json",
+          timeout: 15000,
+          onload(response) {
+            if (response.status !== 200 || response.response?.code !== 0) {
+              console.warn(label + "失败", response.status, response.response?.code);
+            }
+          },
+          onerror() { console.warn(label + "失败，请检查网络连接"); },
+          ontimeout() { console.warn(label + "超时"); },
+        });
+      } catch (error) {
+        console.warn(label + "请求未发出", error);
+      }
+    }
+  }
+
   /** 接口启动，启动定时器 */
   function startGetData() {
     // /* 获取单选框的值 */
@@ -119,22 +152,7 @@
             }, 100);
 
             if (Array.isArray(data) && data.length > 0) {
-              GM_xmlhttpRequest({
-                method: "POST",
-                url: "https://api.fuguilu.dpdns.org/api/v1/energy/asset",
-                anonymous: true,
-                headers: { "Content-Type": "application/json; charset=utf-8" },
-                data: JSON.stringify(data),
-                responseType: "json",
-                timeout: 15000,
-                onload(response) {
-                  if (response.status !== 200 || response.response?.code !== 0) {
-                    console.warn("持仓上传失败", response.status, response.response?.code);
-                  }
-                },
-                onerror() { console.warn("持仓上传失败，请检查网络连接"); },
-                ontimeout() { console.warn("持仓上传超时"); },
-              });
+              uploadAssets(data);
             }
           }
         },

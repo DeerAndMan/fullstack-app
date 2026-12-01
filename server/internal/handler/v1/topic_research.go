@@ -3,11 +3,13 @@ package v1
 import (
 	"context"
 	"errors"
+	"log"
 	"strconv"
 	"time"
 
 	"fullstack-app/server/internal/middleware"
 	"fullstack-app/server/internal/repository"
+	"fullstack-app/server/internal/reviewlog"
 	"fullstack-app/server/internal/service"
 	"fullstack-app/server/pkg/errcode"
 	"fullstack-app/server/pkg/response"
@@ -136,6 +138,21 @@ func (h *TopicResearchHandler) ReviewAdvice(ctx context.Context, c *app.RequestC
 		response.Fail(ctx, c, errcode.ErrBadRequest)
 		return
 	}
+	journal, logErr := reviewlog.Start(reviewLogRoot, input.Date, "advice", "deepseek")
+	if logErr == nil {
+		ctx = journal.Context(ctx)
+	} else {
+		log.Printf("无法创建复盘建议日志：%v", logErr)
+	}
 	data, err := h.research.GenerateReviewAdvice(ctx, input.Date, input.Batch)
+	if journal != nil {
+		state, reason := "done", "已读取或生成当日建议"
+		if err != nil {
+			state, reason = "failed", err.Error()
+		}
+		if e := journal.Finish(state, reason); e != nil {
+			log.Printf("无法保存复盘建议日志：%v", e)
+		}
+	}
 	researchResponse(ctx, c, data, err)
 }
