@@ -13,7 +13,7 @@ const styleData = z.object({
 });
 const boards = z.object({
   base: z.string(), unclassified: z.array(z.string()),
-  rows: z.array(z.object({ code: z.string(), name: z.string(), eligible: z.number(), members: z.number(), hits: z.array(z.string()), strength: z.number().nullable(), strengthMethod: z.string().optional(), change:z.number().nullish(), amount:z.number().nullish(), start: z.number().nullable(), close: z.number().nullable() })),
+  rows: z.array(z.object({ code: z.string(), name: z.string(), eligible: z.number(), members: z.number(), hits: z.array(z.string()), strength: z.number().nullable(), strengthMethod: z.string().optional(), change:z.number().nullish(), amount:z.number().nullish(), start: z.number().nullish(), close: z.number().nullish() })),
 });
 const patterns = z.object({
   total: z.number(), rows: z.array(z.object({ symbol: z.string(), name: z.string(), kind: z.string(), anchor: z.string(), days: z.number(), big: z.number(), near: z.number(), width: z.number(), doji: z.number(), shrink: z.number(), close: z.number(), high: z.number(), open: z.number(), low: z.number(), ema5: z.number(), ema13: z.number(), amount: z.number(), signalDate: z.string(), triggerDate: z.string().optional() })),
@@ -26,7 +26,7 @@ function useStudy<T extends z.ZodTypeAny>(day: Day, kind: string, schema: T, par
       params: {date: day.date, batch: day.batch, kind, ...params}, schema: schema.nullable(), signal,
     })).data as z.infer<T> | null });
 }
-const decimal = (v: number | null, digits = 2) => v == null ? "—" : v.toFixed(digits);
+const decimal = (v: number | null | undefined, digits = 2) => v == null ? "—" : v.toFixed(digits);
 function Status({ loading, failed }: {loading: boolean; failed: boolean}) {
   return failed ? <Alert type="error" message="读取归档失败" /> : loading ? <Spin /> : <Empty description="本日此项尚未归档" />;
 }
