@@ -122,7 +122,7 @@ func (s *TopicResearchService) AnalyzeRotation(ctx context.Context, through, kin
 func (s *TopicResearchService) generateRotationInsight(ctx context.Context, through, kind string, report RotationReport) (RotationInsight, error) {
 	dir := filepath.Join(s.market.rotationDir, "analysis", kind, through)
 	key := report.Snapshot
-	apiKey := researchAPIKey(s.localKey)
+	apiKey := s.settings.DeepSeekAPIKey
 	if apiKey == "" {
 		return RotationInsight{}, errResearchKey
 	}

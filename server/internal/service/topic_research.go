@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"fullstack-app/server/internal/config"
 	"fullstack-app/server/internal/model"
 	"fullstack-app/server/internal/repository"
 	"fullstack-app/server/pkg/errcode"
@@ -24,24 +25,26 @@ import (
 
 var (
 	errResearchBusy = errcode.New(429, "AI查询正在进行，请稍后再试。", http.StatusTooManyRequests)
-	errResearchKey  = errcode.New(503, "AI查询需要配置服务端 DEEPSEEK_API_KEY。", http.StatusServiceUnavailable)
+	errResearchKey  = errcode.New(503, "请在服务端配置 research.deepseek_api_key 或 DEEPSEEK_API_KEY。", http.StatusServiceUnavailable)
 )
 
 type TopicResearchService struct {
-	Reviews  *repository.MarketReviewRepository
-	repo     *repository.TopicResearchRepository
-	market   *MarketService
-	client   *http.Client
-	localKey bool
-	active   sync.Map
-	phases   sync.Map
-	replies  sync.Map
-	slots    chan struct{}
+	Reviews     *repository.MarketReviewRepository
+	repo        *repository.TopicResearchRepository
+	market      *MarketService
+	driveClient *http.Client
+	client      *http.Client
+	settings    config.ResearchConfig
+	active      sync.Map
+	phases      sync.Map
+	replies     sync.Map
+	slots       chan struct{}
 }
 
-func NewTopicResearchService(repo *repository.TopicResearchRepository, market *MarketService, localKey bool) *TopicResearchService {
-	return &TopicResearchService{repo: repo, market: market, localKey: localKey, slots: make(chan struct{}, 4),
-		client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+func NewTopicResearchService(repo *repository.TopicResearchRepository, market *MarketService, settings config.ResearchConfig) *TopicResearchService {
+	return &TopicResearchService{repo: repo, market: market, settings: settings, slots: make(chan struct{}, 4),
+		driveClient: &http.Client{Timeout: 90 * time.Second, CheckRedirect: reportDriveRedirect},
+		client:      &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 type ResearchSource struct {
@@ -143,6 +146,7 @@ func (s *TopicResearchService) Skills(ctx context.Context, userID uint) ([]Resea
 		}
 		if record.SeedKey != nil {
 			skill.seedKey = *record.SeedKey
+			skill.ReportLibrary = skill.seedKey == skillReportLibrary
 			skill.DefaultSelected = defaultSelection[skill.seedKey]
 		}
 		skills = append(skills, skill)
@@ -212,7 +216,7 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 	if question == "" || len([]rune(question)) > 120 || len(req.SkillIDs) > 8 {
 		return model.TopicResearchRun{}, errcode.New(400, "请输入 1–120 字的题材问题，最多附带 8 个可选 Skill。", http.StatusBadRequest)
 	}
-	key := researchAPIKey(s.localKey)
+	key := s.settings.DeepSeekAPIKey
 
 	skills, err := s.Skills(ctx, userID)
 	if err != nil {
@@ -231,7 +235,7 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 			return model.TopicResearchRun{}, errcode.ErrBadRequest
 		}
 	}
-	if key == "" && !(s.Reviews != nil && useMarketReview(question, selected)) {
+	if key == "" && (usesReportLibrary(selected) || !(s.Reviews != nil && useMarketReview(question, selected))) {
 		return model.TopicResearchRun{}, errResearchKey
 	}
 	var reference *ResearchRunView
@@ -292,11 +296,23 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 		job, cancel := context.WithTimeout(context.Background(), 130*time.Second)
 		defer cancel()
 		job = context.WithValue(job, researchRunKey{}, row.ID)
-		s.progress(job, "正在检索题材和公开资料")
-		report := s.investigate(job, key, question, selected, reference)
+		var report ResearchReport
+		library := usesReportLibrary(selected)
+		if library {
+			s.progress(job, "正在检索研报原文和已归档展望")
+			report = s.libraryEvidence(job, userID, question, reference)
+		} else {
+			s.progress(job, "正在检索题材和公开资料")
+			report = s.investigate(job, key, question, selected, reference)
+		}
 		s.progress(job, "正在撰写回答")
-		if key != "" {
+		if library && len(report.Sources) == 0 {
+			report.Reply = report.Conclusion
+		} else if key != "" {
 			report.Reply = s.streamReply(job, row.ID, key, question, selected, reference, report)
+		}
+		if library && report.Reply == "" {
+			report.Reply = "已找到相关研报，但本次 AI 回答未完成。可以展开查看原文出处，或重新提问。"
 		}
 		if report.Reply == "" && s.Reviews != nil && useMarketReview(question, selected) {
 			report.Reply = report.Conclusion

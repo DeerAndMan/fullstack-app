@@ -9,6 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"fullstack-app/server/internal/config"
 )
 
 func TestRotationUsesHistoricalMembershipAndClosingQuotes(t *testing.T) {
@@ -126,14 +128,14 @@ func TestCloseAndBackfillReuseDailyConceptArchive(t *testing.T) {
 	if err != nil || report.Pending != 1 || len(report.Daily) != 0 {
 		t.Fatalf("read before close: %+v %v", report, err)
 	}
-	t.Setenv("DEEPSEEK_API_KEY", "test-key")
+	settings := config.ResearchConfig{DeepSeekAPIKey: "test-key"}
 	var calls atomic.Int32
 	transport := marketTestTransport(func(r *http.Request) (*http.Response, error) {
 		calls.Add(1)
 		return marketTestResponse(r, 200, `{"choices":[{"finish_reason":"stop","message":{"content":"{\"strong\":[\"801234\"],\"weak\":[],\"text\":\"当天强势\"}"}}]}`), nil
 	})
-	closeService := NewTopicResearchService(nil, m, false)
-	backfill := NewTopicResearchService(nil, m, false)
+	closeService := NewTopicResearchService(nil, m, settings)
+	backfill := NewTopicResearchService(nil, m, settings)
 	closeService.client.Transport = transport
 	backfill.client.Transport = transport
 	var group sync.WaitGroup

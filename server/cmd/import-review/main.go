@@ -199,7 +199,7 @@ func run() error {
 		if flag.NArg() != 1 {
 			return fmt.Errorf("expected one trading date")
 		}
-		svc := service.NewTopicResearchService(nil, service.NewMarketService(), cfg.Server.Mode == "debug")
+		svc := service.NewTopicResearchService(nil, service.NewMarketService(), cfg.Research)
 		created, err := svc.ArchiveCloseConcepts(context.Background(), flag.Arg(0))
 		if err != nil {
 			return err
@@ -268,14 +268,14 @@ func run() error {
 			if err := tx.Where("day_id=? AND kind=?", day.ID, model.ReviewAdviceKind).Delete(&model.MarketReviewStudy{}).Error; err != nil {
 				return err
 			}
-			svc := service.NewTopicResearchService(nil, nil, cfg.Server.Mode == "debug")
+			svc := service.NewTopicResearchService(nil, nil, cfg.Research)
 			svc.Reviews = reviews
 			_, err = svc.GenerateReviewAdvice(context.Background(), date, day.Batch)
 			return err
 		})
 	}
 	if *advice {
-		svc := service.NewTopicResearchService(nil, nil, cfg.Server.Mode == "debug")
+		svc := service.NewTopicResearchService(nil, nil, cfg.Research)
 		svc.Reviews = repo
 		for _, date := range flag.Args() {
 			if _, err := time.Parse(time.DateOnly, date); err != nil {

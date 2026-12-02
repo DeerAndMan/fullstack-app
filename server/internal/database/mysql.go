@@ -62,5 +62,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.TopicResearchSkillGroup{},
 		&model.TopicResearchSkill{},
 		&model.TopicResearchRun{},
+		&model.BankReport{},
 	)
 }

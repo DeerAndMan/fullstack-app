@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 
@@ -18,20 +17,6 @@ import (
 
 const researchModel = "deepseek-flash"
 const researchEndpoint = "https://api.deepseek.com"
-
-func researchAPIKey(allowLocal bool) string {
-	if env := strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")); env != "" {
-		return env
-	}
-	if allowLocal {
-		if data, err := os.ReadFile("config/.env.deepseek.local"); err == nil {
-			if value, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "DEEPSEEK_API_KEY="); ok {
-				return strings.TrimSpace(value)
-			}
-		}
-	}
-	return ""
-}
 
 func researchJSON[T any](ctx context.Context, client *http.Client, key, path string, input any) (T, error) {
 	var result T

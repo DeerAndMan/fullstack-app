@@ -50,7 +50,7 @@ func initHandlers(db *gorm.DB, rdb *redis.Client, jwtManager *jwtpkg.Manager, up
 	subSvc := service.NewSubscriptionService(subRepo, tcRepo)
 	tcSvc := service.NewThemeContentService(tcRepo, subSvc)
 	marketSvc := service.NewMarketService()
-	researchSvc := service.NewTopicResearchService(researchRepo, marketSvc, cfg.Server.Mode == "debug")
+	researchSvc := service.NewTopicResearchService(researchRepo, marketSvc, cfg.Research)
 	researchSvc.Reviews = reviewRepo
 	wsHub := service.NewWsHub()
 

@@ -31,6 +31,16 @@ Go + React 企业级全栈 Monorepo。
 | 校验 | Zod 4 |
 | SSR | Express + react-router StaticRouter |
 
+## 研报知识库
+
+登录后打开顶部「研报」，可批量导入 PDF。服务端把原件写入缤纷云 S4 私有桶，MySQL 按项目用户保存文件索引、逐页文字、分类、摘要、展望和关注方向。单份文件上限为 19 MiB。索引支持搜索及手工改类，AI 查询中的「研报知识库」Skill 可以引用原文页并继续追问。
+
+在本机的 `server/config/config.yaml` 中填写 `research.deepseek_api_key`、`research.s4` 和 `research.r2`，字段见 `server/config/config.example.yaml`。AI 查询、研报提炼和复盘共用 DeepSeek 密钥。修改后重启后端。生产环境也可以通过 `DEEPSEEK_API_KEY` 和对应的 `S4_*`、`R2_*` 环境变量覆盖。Docker Compose 在运行时只读挂载配置文件。
+
+S4 上传完成即可入库；后台将待备份的原件复制至 R2，成功后详情页显示「R2 已备份」。缺少 R2 配置或临时失败时，任务保存在数据库，后续自动补传。主存储读取失败或摘要校验不符时，已备份的文件从 R2 回读。旧版坚果云索引仍可使用原授权读取，重新导入同一份文件即可迁入 S4。
+
+直接运行 Go 后端时，文字提取依赖 Python 3 和 Poppler 的 `pdftotext`、`pdftoppm`，扫描页使用 Tesseract。服务端 Docker 镜像包含中英文 OCR。提炼失败后可在报告详情中重试。
+
 ## 项目结构
 
 ```

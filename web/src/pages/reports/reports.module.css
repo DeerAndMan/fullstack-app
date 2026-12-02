@@ -1,0 +1,114 @@
+.library {
+  max-width: 1440px;
+  margin: auto;
+  padding: clamp(18px, 3.6vw, 52px);
+  display: grid;
+  gap: 20px;
+}
+.header,
+.actions,
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.header {
+  justify-content: space-between;
+}
+.header h1,
+.detail h2,
+.index h2 {
+  margin: 0;
+}
+.header p {
+  margin: 4px 0 0;
+  opacity: 0.7;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.index,
+.detail,
+.blank {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 9px;
+  padding: clamp(16px, 2vw, 28px);
+}
+.index {
+  display: grid;
+  gap: 12px;
+}
+.index h2,
+.section h3 {
+  font-size: 17px;
+}
+.index small,
+.meta,
+.list span {
+  font-size: 13px;
+  opacity: 0.75;
+}
+.list {
+  display: grid;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.list button {
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  text-align: left;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.list button[aria-current="true"] {
+  border-inline-start: 3px solid #109568;
+  background: color-mix(in srgb, #109568 11%, transparent);
+}
+.list strong,
+.list span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.list span {
+  margin-top: 5px;
+}
+.detail h2 {
+  margin: 12px 0;
+  font-size: clamp(20px, 2.1vw, 30px);
+  overflow-wrap: anywhere;
+}
+.section h3 {
+  margin: 0 0 6px;
+}
+.section {
+  margin: 0 0 20px;
+}
+.section p {
+  white-space: pre-line;
+  line-height: 1.8;
+  margin: 0;
+}
+.preview {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  margin-top: 10px;
+  border: 0;
+}
+.blank {
+  padding-block: 60px;
+}
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .list {
+    max-height: 30vh;
+  }
+}

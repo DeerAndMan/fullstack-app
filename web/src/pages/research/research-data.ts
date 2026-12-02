@@ -5,6 +5,7 @@ import { apiPathsV1 } from "@/api/paths/v1";
 
 export const researchSkillSchema = z.object({
   id: z.string(), name: z.string(), instructions: z.string(), required: z.boolean(), builtIn: z.boolean(),
+  reportLibrary: z.boolean().optional(),
   groupId: z.number().optional(),
   markdown: z.boolean().optional(),
   defaultSelected: z.boolean().optional(),

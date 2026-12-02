@@ -27,7 +27,10 @@ function Chat({ account }: { account?: number }) {
   const { token } = theme.useToken();
   const [params, setParams] = useSearchParams();
   const id = Number(params.get("run")) || 0;
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(() => {
+    const report = Number(params.get("report"));
+    return params.get("library") && report > 0 ? `研报 #${report} 的重点展望和后续关注方向是什么？` : "";
+  });
   const [selected, setSelected] = useState<string[]>();
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<{ id: number; skillIds: string[] }>();
@@ -43,8 +46,6 @@ function Chat({ account }: { account?: number }) {
     refetchInterval: q => (q.state.data?.pages.some(p => p.some(r => r.status === "running")) ? 10000 : false),
   });
   const skills = useQuery({ queryKey: ["topic-research", account, "skill-catalog"], queryFn: listSkillCatalog });
-  const selectedSkills = (editing?.skillIds ?? selected ?? skills.data?.skills.filter(skill => skill.defaultSelected).map(skill => skill.id) ?? [])
-    .filter(id => !skills.data || skills.data.skills.some(skill => skill.id === id));
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = runs;
   useEffect(() => {
     if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
@@ -53,8 +54,14 @@ function Chat({ account }: { account?: number }) {
   const direct = useQuery({
     queryKey: ["topic-research", account, "run", id],
     queryFn: () => readResearchRun(id),
-    enabled: !!id && !records.some(r => r.id === id),
+    enabled: !!id,
   });
+  const resumeLibrary = direct.data?.skills?.some(skill => skill.reportLibrary);
+  const fromLibrary = Boolean(params.get("library")) || resumeLibrary;
+  const defaults = skills.data?.skills.filter(skill => fromLibrary ? skill.reportLibrary : skill.defaultSelected);
+  const selectedSkills = (editing?.skillIds ?? selected ?? defaults?.map(skill => skill.id) ?? [])
+    .filter(id => !skills.data || skills.data.skills.some(skill => skill.id === id));
+  const librarySelected = skills.data?.skills.some(skill => skill.reportLibrary && selectedSkills.includes(skill.id));
   const all = records.slice();
   if (id && direct.data && !all.some(r => r.id === id)) all.push(direct.data);
   const byId = new Map(all.map(r => [r.id, r]));
@@ -76,6 +83,7 @@ function Chat({ account }: { account?: number }) {
   const current = byId.get(id);
   const busy = records.some(r => r.status === "running") || current?.status === "running";
   function choose(next: number) {
+    setSelected(undefined);
     setParams(next ? { run: String(next) } : {});
     setQuestion("");
     setEditing(undefined);
@@ -87,6 +95,7 @@ function Chat({ account }: { account?: number }) {
       client.setQueryData(["topic-research", account, "run", row.id], row);
       void client.invalidateQueries({ queryKey: key });
       choose(row.id);
+      setSelected(selectedSkills);
     },
   });
   function submit() {
@@ -175,8 +184,8 @@ function Chat({ account }: { account?: number }) {
           <div className={styles.timeline} ref={timeline}>
             {!id && (
               <div className={styles.welcome}>
-                <h2>想研究哪个题材？</h2>
-                <p>从一个题材、公司或供应链环节开始，收到回答后可继续追问。</p>
+                <h2>{librarySelected ? "想查哪份研报？" : "想研究哪个题材？"}</h2>
+                <p>{librarySelected ? "可以按机构、年份或主题提问，也可以比较多份报告的展望。" : "从一个题材、公司或供应链环节开始，收到回答后可继续追问。"}</p>
               </div>
             )}
             {!!id &&
@@ -230,7 +239,7 @@ function Chat({ account }: { account?: number }) {
               className={styles.questionEditor}
               aria-label="对话问题"
               aria-describedby="research-editor-hint"
-              placeholder={id ? "继续追问这段对话…" : "输入想研究的题材…"}
+              placeholder={id ? "继续追问这段对话…" : librarySelected ? "输入想查的机构或研报问题…" : "输入想研究的题材…"}
               rows={3}
               maxLength={120}
               value={question}

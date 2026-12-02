@@ -212,7 +212,7 @@ func (s *TopicResearchService) archiveConceptDay(ctx context.Context, session co
 	if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, errMarketData) {
 		return zero, false, err
 	}
-	key := researchAPIKey(s.localKey)
+	key := s.settings.DeepSeekAPIKey
 	if key == "" {
 		return zero, false, errResearchKey
 	}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
+	"fullstack-app/server/internal/config"
 )
 
 func TestConceptMembersDecodeMixedMarketNumbers(t *testing.T) {
@@ -63,7 +65,7 @@ func TestResearchRejectsObservationWithoutMatchingEvidence(t *testing.T) {
 			{"Code":"601689","Name":"拓普集团","Classify":"AStock","QuoteID":"1.601689"}
 		]}}`), nil
 	})
-	s := NewTopicResearchService(nil, market, false)
+	s := NewTopicResearchService(nil, market, config.ResearchConfig{})
 	found := s.verifyResearchObservations(context.Background(), []ResearchObservation{
 		{Code: "601689", Name: "拓普集团", Note: "查阅报道原文", SourceIDs: []string{"S1", "bad"}},
 		{Code: "123456", Name: "杜撰名称", Note: "无相关来源", SourceIDs: []string{"S1"}},

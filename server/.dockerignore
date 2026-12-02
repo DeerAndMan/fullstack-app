@@ -1,1 +1,4 @@
-config/.env.deepseek.local
+.env.*.local
+config/.env.*.local
+config/config.yaml
+config/config.yaml.*

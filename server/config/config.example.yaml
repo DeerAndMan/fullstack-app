@@ -44,3 +44,15 @@ cors:
     - "http://127.0.0.1:7878"
     - "https://full.dragot.dpdns.org"
     - "https://xueqiu.com"
+
+research:
+  deepseek_api_key: ""
+  s4:
+    bucket: ""
+    access_key_id: ""
+    secret_access_key: ""
+  r2:
+    account_id: ""
+    bucket: ""
+    access_key_id: ""
+    secret_access_key: ""

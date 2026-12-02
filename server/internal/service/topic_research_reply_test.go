@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"fullstack-app/server/internal/config"
 	"fullstack-app/server/internal/reviewlog"
 )
 
@@ -17,7 +18,7 @@ func TestResearchReplyCarriesHistoryWithoutSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer journal.Finish("done", "")
-	s := NewTopicResearchService(nil, nil, false)
+	s := NewTopicResearchService(nil, nil, config.ResearchConfig{})
 	s.client.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {
 		var body struct {
 			StreamOptions struct {
@@ -45,7 +46,7 @@ func TestResearchReplyCarriesHistoryWithoutSkills(t *testing.T) {
 }
 
 func TestSupplyReplyLimitsMissingEvidenceToCurrentSearch(t *testing.T) {
-	s := NewTopicResearchService(nil, nil, false)
+	s := NewTopicResearchService(nil, nil, config.ResearchConfig{})
 	s.client.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {
 		return marketTestResponse(req, http.StatusOK, "data: {\"choices\":[{\"delta\":{\"content\":\"没有公\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"司供货。样本公司披露送样。\"},\"finish_reason\":\"stop\"}]}\n\n"), nil
 	})
@@ -63,7 +64,7 @@ func TestSupplyReplyLimitsMissingEvidenceToCurrentSearch(t *testing.T) {
 }
 
 func TestCombinedSkillReplyUsesVerifiedNotesWithoutRewriting(t *testing.T) {
-	s := NewTopicResearchService(nil, nil, false)
+	s := NewTopicResearchService(nil, nil, config.ResearchConfig{})
 	s.client.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {
 		t.Fatal("combined evidence should not be rewritten by another completion")
 		return nil, nil

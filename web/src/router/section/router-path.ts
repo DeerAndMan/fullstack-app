@@ -2,6 +2,7 @@ const ROUTER_PATH = {
   login: "/login",
   home: "/",
   data: "/data",
+  reports: "/reports",
   research: "/research",
   hotspots: "/hotspots",
   marketReview: "/hotspots/review",

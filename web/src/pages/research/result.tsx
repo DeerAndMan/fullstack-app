@@ -16,7 +16,7 @@ const chainLabels = {
 };
 
 function SourceLink({ source, compact = false }: { source: ResearchSource; compact?: boolean }) {
-  if (/^\/hotspots\/review(?:\?[^#\\\s]*)?$/.test(source.url)) {
+  if (/^\/reports\?id=\d+&page=\d+$/.test(source.url) || /^\/hotspots\/review(?:\?[^#\\\s]*)?$/.test(source.url)) {
     return <TextPreview text={source.title}><Link to={source.url}>{source.title}</Link></TextPreview>;
   }
   let valid = false;
@@ -76,6 +76,12 @@ export default function ResearchResult({ run }: { run: ResearchRun }) {
       : <Alert showIcon type="warning" message={run.error || "没有可显示的结果。"} />;
   }
 
+  if (report.topics[0] === "研报知识库") {
+    return <Card title="引用的研报">{report.conclusion && <p>{report.conclusion}</p>}
+      {report.sources.map(source => <section key={source.id}><strong>{source.id} · </strong>
+        <SourceLink source={source} /><p>{source.excerpt}</p></section>)}
+    </Card>;
+  }
   if (report.topics.length === 1 && report.topics[0] === "强势股复盘" &&
       (report.sources.length === 0 || report.sources[0].provider === "复盘归档")) {
     return <Card title="复盘归档">

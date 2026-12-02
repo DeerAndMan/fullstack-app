@@ -102,6 +102,7 @@ func main() {
 	reviewCtx, stopReview := context.WithCancel(context.Background())
 	defer stopReview()
 	go deps.V1.Review.RunCloseRefresh(reviewCtx)
+	go deps.V1.Research.RunReportWorker(reviewCtx)
 
 	// Hertz server
 	h := server.Default(

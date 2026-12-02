@@ -7,6 +7,12 @@ import (
 )
 
 func registerTopicResearchRoutes(protected *route.RouterGroup, handler *handlerv1.TopicResearchHandler) {
+	reports := protected.Group("/reports")
+	reports.GET("", handler.BankReports)
+	reports.POST("", handler.ImportBankReport)
+	reports.PUT("/:id", handler.EditBankReport)
+	reports.GET("/:id/pdf", handler.BankReportPDF)
+	reports.POST("/:id/retry", handler.RetryBankReport)
 	research := protected.Group("/topic-research")
 	research.GET("/skill-catalog", handler.SkillCatalog)
 	research.POST("/skill-groups", handler.SaveSkillGroup)

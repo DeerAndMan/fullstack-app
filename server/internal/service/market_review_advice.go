@@ -56,7 +56,7 @@ func (s *TopicResearchService) GenerateReviewAdvice(ctx context.Context, date, b
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
-	key := researchAPIKey(s.localKey)
+	key := s.settings.DeepSeekAPIKey
 	if key == "" {
 		return nil, errResearchKey
 	}

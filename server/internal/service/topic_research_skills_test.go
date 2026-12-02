@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"testing"
 
+	"fullstack-app/server/internal/config"
 	"fullstack-app/server/internal/repository"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -24,7 +25,7 @@ func TestResearchSkillsSeedNewMethodsForExistingAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := NewTopicResearchService(repository.NewTopicResearchRepository(db), nil, false)
+	svc := NewTopicResearchService(repository.NewTopicResearchRepository(db), nil, config.ResearchConfig{})
 
 	const userID = 42
 	columns := []string{"id", "user_id", "seed_key", "name", "instructions"}

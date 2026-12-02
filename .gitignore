@@ -37,3 +37,4 @@ coverage/
 # Upload
 uploads/
 server/config/config.yaml
+server/config/config.yaml.*
