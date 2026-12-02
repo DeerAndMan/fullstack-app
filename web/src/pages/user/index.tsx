@@ -91,7 +91,7 @@ export default function User() {
   };
 
   return (
-    <div className="p-6">
+    <div className="mx-auto max-w-4xl">
       <div className="flex flex-col items-center mb-8">
         <Avatar
           size={100}
@@ -119,7 +119,7 @@ export default function User() {
       </Card>
 
       <Card title="安全设置">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-3 py-3">
           <div>
             <p className="font-medium">账户密码</p>
             <p className="text-gray-500">定期修改密码可以保护账户安全</p>
@@ -133,7 +133,7 @@ export default function User() {
           </Button>
         </div>
 
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-3 py-3">
           <div>
             <p className="font-medium">退出登录</p>
             <p className="text-gray-500">退出当前账号</p>

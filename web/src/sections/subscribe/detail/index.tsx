@@ -1,6 +1,5 @@
-import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Card, Descriptions, Table, Tag, Tooltip } from "antd";
+import { Button, Card, Descriptions, Grid, Table, Tag, Tooltip } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 
@@ -67,79 +66,56 @@ function parseKeywords(raw: string): { label: string; value: string; full?: stri
     .map(s => ({ label: "", value: s }));
 }
 
+function postTime(text?: string | null) {
+  if (!text) return "—";
+  const date = dayjs(text);
+  return date.isValid() ? date.format("YYYY-MM-DD HH:mm:ss") : text;
+}
+
+function Keywords({ value }: { value?: string | null }) {
+  const tags = parseKeywords(value || "");
+  if (!tags.length) return null;
+  return (
+    <div className="post-keywords">
+      {tags.map((item, index) => {
+        const text = item.label ? item.label + ": " + item.value : item.value;
+        return item.full ? (
+          <Tooltip key={index} title={item.label + ": " + item.full} trigger={["hover", "focus", "click"]}>
+            <Tag color="blue" tabIndex={0}>{text}</Tag>
+          </Tooltip>
+        ) : <Tag key={index} color="blue">{text}</Tag>;
+      })}
+    </div>
+  );
+}
+
+const columns = [
+  { title: "昵称", dataIndex: "screen_name", width: 140 },
+  { title: "内容", dataIndex: "text", render: (text: string) => <PostContent text={text} /> },
+  { title: "创建时间", dataIndex: "created_at", width: 170, render: postTime },
+  { title: "关键词", dataIndex: "meta_keywords", width: 200, render: (value: string) => <Keywords value={value} /> },
+];
+
+const mobileColumns = [{
+  key: "post",
+  render: (_: unknown, post: ThemeContentItem) => (
+    <article className="subscribe-post">
+      <header><strong>{post.screen_name || "—"}</strong><time>{postTime(post.created_at)}</time></header>
+      <PostContent text={post.text} />
+      <Keywords value={post.meta_keywords} />
+    </article>
+  ),
+}];
+
 export default function SubscribeDetail() {
   const { id, userId } = useParams<{ id: string; userId: string }>();
   const navigate = useNavigate();
+  const compact = Grid.useBreakpoint().md === false;
   const { queryDetail, queryTable, pageNumber, setPageNumber, pageSize, setPageSize } =
     useQuerySubscribeDetail(id || "", userId || "");
 
   const subscription = queryDetail.data?.data;
   const table = queryTable.data?.data;
-
-  const columns = useMemo(
-    () => [
-      {
-        title: "昵称",
-        dataIndex: "screen_name",
-        key: "screen_name",
-        width: 140,
-      },
-      {
-        title: "内容",
-        dataIndex: "text",
-        key: "text",
-        render: (text: ThemeContentItem["text"]) => <PostContent text={text} />,
-      },
-      {
-        title: "创建时间",
-        dataIndex: "created_at",
-        key: "created_at",
-        width: 170,
-        render: (text: string) => {
-          if (!text) return "-";
-          const d = dayjs(text);
-          return d.isValid() ? d.format("YYYY-MM-DD HH:mm:ss") : text;
-        },
-      },
-      {
-        title: "关键词",
-        dataIndex: "meta_keywords",
-        key: "meta_keywords",
-        width: 200,
-        render: (keywords: string) => {
-          const tags = parseKeywords(keywords);
-          if (!tags.length) return "-";
-          return (
-            <div className="flex flex-wrap gap-1">
-              {tags.map((item, i) => {
-                const text = item.label ? `${item.label}: ${item.value}` : item.value;
-                return item.full ? (
-                  <Tooltip key={i} title={`${item.label}: ${item.full}`}>
-                    <Tag
-                      color="blue"
-                      style={{
-                        maxWidth: 200,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {text}
-                    </Tag>
-                  </Tooltip>
-                ) : (
-                  <Tag key={i} color="blue">
-                    {text}
-                  </Tag>
-                );
-              })}
-            </div>
-          );
-        },
-      },
-    ],
-    []
-  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -151,10 +127,10 @@ export default function SubscribeDetail() {
 
       <Card title="订阅信息" loading={queryDetail.isLoading} size="small">
         {subscription && (
-          <Descriptions column={2} bordered size="small">
+          <Descriptions column={{ xs: 1, sm: 2 }} bordered size="small">
             <Descriptions.Item label="ID">{subscription.id}</Descriptions.Item>
             <Descriptions.Item label="用户ID">{subscription.user_id}</Descriptions.Item>
-            <Descriptions.Item label="曾用名" span={2}>
+            <Descriptions.Item label="曾用名" span="filled">
               {subscription.description || "-"}
             </Descriptions.Item>
             <Descriptions.Item label="状态">
@@ -169,13 +145,14 @@ export default function SubscribeDetail() {
       <Card title={`帖子列表（共 ${table?.totalCount ?? 0} 条）`} size="small">
         <Table
           size="small"
-          bordered
+          bordered={!compact}
+          showHeader={!compact}
           loading={queryTable.isLoading}
           dataSource={table?.list || []}
-          columns={columns}
+          columns={compact ? mobileColumns : columns}
           tableLayout="fixed"
           rowKey={(record: ThemeContentItem) => `${record.id}-${record.user_id}`}
-          scroll={{ x: 830 }}
+          scroll={compact ? undefined : { x: 830 }}
           pagination={{
             current: pageNumber,
             total: table?.totalCount || 0,

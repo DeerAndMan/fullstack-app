@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { message } from "antd";
 
 import Nav from "./Nav";
+import styles from "./layout.module.css";
 import { useAuthStore } from "@/stores/auth";
 import { useEnumStore } from "@/stores/enum";
 import { useGlobalStore } from "@/stores/global";
@@ -22,7 +23,7 @@ export const Layout = (props: Props) => {
 
   const { children } = props;
 
-  const hideNavList = ["/login"];
+  const isLogin = location.pathname === "/login";
 
   useEffect(() => {
     useGlobalStore.getState().setMessageApi(messageApi);
@@ -41,16 +42,11 @@ export const Layout = (props: Props) => {
   }, [stateToken, navigate]);
 
   return (
-    <div className="min-h-screen">
+    <div className={styles.shell}>
       {contextHolder}
 
-      {hideNavList.includes(location.pathname) ? null : <Nav />}
-
-      {location.pathname === "/login" ? (
-        <div className="h-screen">{children}</div>
-      ) : (
-        <div className="p-4">{children}</div>
-      )}
+      {!isLogin && <Nav />}
+      {isLogin ? children : <div className={styles.content}>{children}</div>}
     </div>
   );
 };

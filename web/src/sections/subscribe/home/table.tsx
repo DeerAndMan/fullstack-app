@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tooltip, Typography } from "antd";
+import { Alert, Button, Checkbox, Form, Grid, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tooltip, Typography } from "antd";
 import { ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 
 import { useQuerySubscribeHome } from "@/api/subscribe";
@@ -22,6 +22,7 @@ export default function HomeTable() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
   const navigate = useNavigate();
   const role = useAuthStore(s => s.role);
   const isSuperAdmin = role?.role_key === RoleKey.SUPER_ADMIN;
@@ -193,7 +194,7 @@ export default function HomeTable() {
             title: "操作",
             key: "action",
             width: 200,
-            fixed: "right",
+            fixed: screens.md ? "right" : undefined,
             render: (_, record: SubscribeItem) => (
               <>
                 <Button type="link" size="small" onClick={() => handleEdit(record)}>

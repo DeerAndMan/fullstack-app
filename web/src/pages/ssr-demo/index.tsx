@@ -48,7 +48,7 @@ export const SSRDemo = () => {
           <Paragraph>
             点击按钮测试客户端 hydration 是否生效。如果计数器能正常递增，说明 hydration 成功。
           </Paragraph>
-          <Space>
+          <Space wrap>
             <Button type="primary" onClick={handleClick}>
               点击计数：{count}
             </Button>

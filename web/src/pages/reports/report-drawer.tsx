@@ -29,7 +29,8 @@ export function ReportDrawer({
   const [offset, setOffset] = useState(0);
   const drag = useRef<{ x: number; start: number; mode: "move" | "resize" } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const width = clamp(size, Math.min(360, viewport), viewport);
+  const compact = viewport <= 600;
+  const width = compact ? viewport : clamp(size, 360, viewport);
   const right = clamp(offset, 0, viewport - width);
   useEffect(() => {
     const resize = () => setViewport(window.innerWidth);
@@ -72,7 +73,7 @@ export function ReportDrawer({
       styles={{ wrapper: { right } }}
       className={dragging ? styles.dragging : undefined}
       title={<span className={styles.drawerTitle}>{row.title}</span>}
-      extra={
+      extra={!compact && (
         <button
           className={styles.move}
           aria-label="拖动抽屉位置"
@@ -81,9 +82,9 @@ export function ReportDrawer({
         >
           <DragOutlined />
         </button>
-      }
+      )}
     >
-      <div
+      {!compact && <div
         className={styles.resize}
         role="separator"
         aria-label="调整抽屉宽度"
@@ -93,7 +94,7 @@ export function ReportDrawer({
         aria-valuemax={Math.round(viewport - right)}
         tabIndex={0}
         {...controls("resize")}
-      />
+      />}
       <Detail row={row} tab={tab} onTab={onTab} page={page} edit={edit} refresh={refresh} />
     </Drawer>
   );

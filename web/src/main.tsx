@@ -1,6 +1,6 @@
 import ReactDOM from "react-dom/client";
 import { ThemeProvider } from "@/theme";
-import { Toastify } from "@/components";
+import { Toastify } from "@/components/toast";
 import App from "./App";
 import "./styles/index.css";
 

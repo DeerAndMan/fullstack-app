@@ -26,3 +26,32 @@
 .subscribe-post-content pre {
   white-space: pre-wrap;
 }
+
+.post-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.post-keywords .ant-tag {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.subscribe-post {
+  display: grid;
+  gap: 8px;
+  padding-block: 6px;
+}
+.subscribe-post header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.subscribe-post time {
+  font-size: 12px;
+  color: var(--app-muted);
+}

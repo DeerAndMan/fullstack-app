@@ -1,7 +1,8 @@
+import dayjs from "dayjs";
 import { theme } from "antd";
 
 import { tradeListQuery } from "@/api/trade";
-import { toPercent } from "@/utils/number";
+import { formatPercent } from "@/utils/number";
 import { withTokenColors } from "../hotspots/panels";
 import marketStyles from "../hotspots/hotspots.module.css";
 import { Headlines } from "../hotspots/headlines";
@@ -13,14 +14,12 @@ export const Home = () => {
   const last = queryList.data?.data[queryList.data?.data.length - 1];
 
   return (
-    <main className={`${marketStyles.page} ${styles.home}`} style={withTokenColors(token)}>
-      <div className={styles.summary}>
-        <div className="text-sm font-bold text-primary">
-          总结：{toPercent(last?.drhz)}
-          &nbsp; &nbsp;
-          {last?.dryk}
-        </div>
-      </div>
+    <main className={marketStyles.page} style={withTokenColors(token)}>
+      <p className={styles.summary}>
+        <span>当日盈亏 <strong>{last?.dryk || "—"}</strong></span>
+        <span>收益率 <strong>{last?.drhz ? formatPercent(last.drhz) : "—"}</strong></span>
+        {last?.date && <time>{dayjs(last.date).format("YYYY-MM-DD HH:mm")}</time>}
+      </p>
       <Headlines />
     </main>
   );

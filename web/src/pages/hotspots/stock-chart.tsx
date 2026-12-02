@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { theme } from "antd";
 
 import { priceText } from "./data";
@@ -199,6 +199,18 @@ export function StockChart({ rows, label, intraday, previousClose }: {
     }
   }, [cursor, days, hasAverage, intraday, max, maxVolume, min, points, previousClose, selected, size, step, token]);
 
+  function selectPoint(event: PointerEvent<HTMLCanvasElement>) {
+    const target = event.currentTarget.getBoundingClientRect();
+    const px = event.clientX - target.left;
+    if (px < plotLeft || px > target.width - plotRight) {
+      setCursor(undefined);
+      return;
+    }
+    const nearest = points.reduce((best, point, index) =>
+      Math.abs(x(point.slot) - px) < Math.abs(x(points[best].slot) - px) ? index : best, 0);
+    setCursor(nearest);
+  }
+
   return <>
     <div className={styles.chartReadout}>
       <strong>{selected.date}</strong>
@@ -215,18 +227,9 @@ export function StockChart({ rows, label, intraday, previousClose }: {
     </div>
     <canvas ref={canvas} width={Math.round(size.width * size.ratio)} height={Math.round(size.height * size.ratio)}
       className={styles.stockCanvas} tabIndex={0} aria-label={`${label}走势图，使用左右方向键查看报价`}
-      onPointerMove={event => {
-        const target = event.currentTarget.getBoundingClientRect();
-        const px = event.clientX - target.left;
-        if (px < plotLeft || px > target.width - plotRight) {
-          setCursor(undefined);
-          return;
-        }
-        const nearest = points.reduce((best, point, index) =>
-          Math.abs(x(point.slot) - px) < Math.abs(x(points[best].slot) - px) ? index : best, 0);
-        setCursor(nearest);
-      }}
-      onPointerLeave={() => setCursor(undefined)}
+      onPointerDown={selectPoint}
+      onPointerMove={selectPoint}
+      onPointerLeave={event => { if (event.pointerType === "mouse") setCursor(undefined); }}
       onBlur={() => setCursor(undefined)}
       onKeyDown={event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

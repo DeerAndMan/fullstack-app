@@ -31,7 +31,7 @@ export default function list() {
       title: "操作",
       key: "__operation__",
       fixed: "right",
-      width: 200,
+      width: 105,
       render: () => (
         <>
           <Button type="link" size="small" onClick={() => navigate(ROUTER_PATH.user.operation)}>
@@ -47,8 +47,9 @@ export default function list() {
 
   return (
     <div>
-      list 权限列表
+      <h1 className="mb-4 text-2xl font-semibold">权限列表</h1>
       <Table
+        scroll={{ x: 850 }}
         bordered
         size="small"
         loading={queryList.isLoading}

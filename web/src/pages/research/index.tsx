@@ -130,7 +130,7 @@ function Chat({ account }: { account?: number }) {
             >
               ＋ 新对话
             </Button>
-            <button className={styles.mobileToggle} onClick={() => setHistoryOpen(!historyOpen)}>
+            <button aria-expanded={historyOpen} className={styles.mobileToggle} onClick={() => setHistoryOpen(!historyOpen)}>
               {historyOpen ? "收起" : "展开"}
             </button>
           </header>

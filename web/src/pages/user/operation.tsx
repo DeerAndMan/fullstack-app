@@ -51,11 +51,15 @@ export const Operation = () => {
 
   return (
     <React.StrictMode>
-      <AddEditUserModal editAccount={editAccount} setEditAccount={setEditAccount} />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h1 className="text-2xl font-semibold">用户管理</h1>
+        <AddEditUserModal editAccount={editAccount} setEditAccount={setEditAccount} />
+      </div>
       <AddEditUserRoleModal userId={selectUserId} setSelectUserId={setSelectUserId} />
 
       <Table
         size="small"
+        scroll={{ x: 1100 }}
         dataSource={(queryList.data?.data?.list || []).map(l => ({ ...l, key: l.id }))}
         columns={[
           { key: "id", title: "ID", dataIndex: "id" },

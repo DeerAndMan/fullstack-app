@@ -27,7 +27,7 @@ Go + React 企业级全栈 Monorepo。
 | UI | Ant Design 5 + Tailwind CSS 4 |
 | 状态管理 | Zustand 5 (客户端) + TanStack Query 5 (服务端) |
 | 路由 | React Router 7 |
-| 图表 | @ant-design/charts + @antv/g2 |
+| 图表 | Apache ECharts 6（按需引入） |
 | 校验 | Zod 4 |
 | SSR | Express + react-router StaticRouter |
 

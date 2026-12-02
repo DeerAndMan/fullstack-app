@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Button, Dropdown, Menu, Space, theme } from "antd";
-import { UserOutlined } from "@ant-design/icons";
+import { Avatar, Button, Drawer, Dropdown, Grid, Menu } from "antd";
+import { MenuOutlined, TeamOutlined, UserOutlined } from "@ant-design/icons";
 
 import { navRouter } from "@/router";
 import ROUTER_PATH from "@/router/section/router-path";
@@ -11,33 +11,44 @@ import { useGlobalStore } from "@/stores/global";
 import { base64ToImg } from "@/utils/img";
 import { clearAuthCookie } from "@/utils/cookie";
 import { RoleKey } from "@/types/enum";
+import styles from "./layout.module.css";
 
 import type { MenuProps } from "antd";
 import type { NavRouter } from "@/router";
 
-type MenuItem = Required<MenuProps>["items"][number];
+type MenuItems = NonNullable<MenuProps["items"]>;
 
-/**
- * Nav 组件
- * @returns {React.FunctionComponent}
- */
+function menuFor(routes: NavRouter[], allowed: Set<string> | null): MenuItems {
+  return routes.flatMap<MenuItems[number]>(node => {
+    if (node.children) {
+      const children = menuFor(node.children, allowed);
+      return children.length ? [{ key: node.id, label: node.name, children }] : [];
+    }
+    if (allowed && !node.forAllUsers && !allowed.has(node.path)) return [];
+    return [{ key: node.path, label: <Link to={node.path}>{node.name}</Link> }];
+  });
+}
+
 export const Nav = () => {
-  const { token } = theme.useToken();
   const navigate = useNavigate();
   const location = useLocation();
-  const menuPath = matchPath(ROUTER_PATH.hotspotStock, location.pathname) ? ROUTER_PATH.hotspots : location.pathname;
+  const desktop = Grid.useBreakpoint().lg;
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const messageApi = useGlobalStore(s => s.messageApi);
-  const { role, menuRoles, user } = useAuthStore();
-  const storeLogout = useAuthStore(s => s.storeLogout);
+  const { role, menuRoles, user, storeLogout } = useAuthStore();
+  const items = useMemo(() => menuFor(navRouter, role?.role_key === RoleKey.SUPER_ADMIN
+    ? null : new Set(menuRoles?.map(item => item.link_url))), [role?.role_key, menuRoles]);
+  const menuPath = matchPath(ROUTER_PATH.hotspotStock, location.pathname) ? ROUTER_PATH.hotspots
+    : matchPath(ROUTER_PATH.subscribe.detail, location.pathname) ? ROUTER_PATH.subscribe.home
+    : location.pathname === "/research/skills" ? ROUTER_PATH.research : location.pathname;
 
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  useEffect(() => { setDrawerOpen(false); }, [location.key, desktop]);
 
   const handleLogout = async () => {
     try {
-      const success = await storeLogout();
-      if (success) {
+      if (await storeLogout()) {
         clearAuthCookie();
-        navigate("/login");
+        navigate(ROUTER_PATH.login);
       } else {
         messageApi?.error("退出登录失败");
       }
@@ -46,93 +57,37 @@ export const Nav = () => {
     }
   };
 
-  const transformNode = useCallback(
-    (routeData: NavRouter[], showKeys?: Record<string, boolean>) => {
-      const transform = (node: NavRouter): MenuItem => {
-        const menuItem: MenuItem = {
-          key: node.path === "" ? `menu-${node.name}` : node.path,
-          label: node.path !== "" ? <Link to={node.path}>{node.name}</Link> : node.name,
-        };
-
-        if (node.children?.length) {
-          const children = node.children.map(transform).filter(child => child !== null);
-          return children.length ? { ...menuItem, children } : null;
-        }
-
-        return !showKeys || node.forAllUsers || showKeys[node.path] ? menuItem : null;
-      };
-
-      return routeData.map(node => transform(node)).filter(m => m);
-    },
-    []
-  );
-
-  // 将路由转换为菜单项
-  useEffect(() => {
-    // 超级管理员显示所有菜单
-    if (role?.role_key === RoleKey.SUPER_ADMIN) {
-      setMenuItems(transformNode(navRouter));
-      return;
-    }
-
-    const showNavKeys: Record<string, boolean> = {};
-    menuRoles?.forEach(m => (showNavKeys[m.link_url] = true));
-    setMenuItems(transformNode(navRouter, showNavKeys));
-  }, [transformNode, menuRoles, role?.role_key]);
-
   return (
-    <div
-      className="rounded-md flex items-center justify-between sticky top-0 z-50 shadow-sm"
-      style={{
-        backgroundColor: token.colorBgBase,
-        borderBottom: `1px solid ${token.colorBorderSecondary}`,
-      }}
-    >
-      <Menu
-        mode="horizontal"
-        selectedKeys={[menuPath]}
-        items={menuItems}
-        style={{
-          flex: 1,
-          minWidth: 50,
-          border: "none",
-          backgroundColor: "transparent",
-          color: token.colorText,
-        }}
-      />
-
-      <Space className="pr-4 flex direction-row items-center">
-        <ThemeSwitch />
-        <Link to="/user/operation">
-          <UserOutlined style={{ color: "#eb2f96", fontSize: "18px" }} />
-        </Link>
-
-        <Dropdown
-          trigger={["click", "hover"]}
-          menu={{
-            items: [
-              { key: 1, label: <Link to="/user">详情</Link> },
-              {
-                key: 2,
-                label: (
-                  <Button size="small" type="text" onClick={handleLogout}>
-                    登出
-                  </Button>
-                ),
-              },
-            ],
-          }}
-          overlayClassName="rounded-md w-[120px] p-2"
-        >
-          <Avatar
-            src={<img src={user?.avatar ? base64ToImg(user.avatar) : ""} />}
-            className="cursor-pointer"
-          >
-            无
-          </Avatar>
-        </Dropdown>
-      </Space>
-    </div>
+    <header className={styles.header}>
+      <div className={styles.bar}>
+        <Button type="text" className={styles.menuButton} icon={<MenuOutlined />}
+          aria-label="打开导航菜单" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} />
+        <nav className={styles.desktopNav} aria-label="主导航">
+          <Menu mode="horizontal" selectedKeys={[menuPath]} items={items} />
+        </nav>
+        <div className={styles.account}>
+          <ThemeSwitch />
+          <Link className={styles.userLink} to={ROUTER_PATH.user.operation} aria-label="用户管理" title="用户管理">
+            <TeamOutlined />
+          </Link>
+          <Dropdown trigger={desktop ? ["click", "hover"] : ["click"]} menu={{ items: [
+            { key: "profile", label: <Link to={ROUTER_PATH.user.root}>个人信息</Link> },
+            { key: "logout", label: "登出", onClick: handleLogout },
+          ] }}>
+            <button type="button" aria-label="账户菜单" className={styles.avatar}>
+              <Avatar src={user?.avatar ? base64ToImg(user.avatar) : undefined} icon={<UserOutlined />} />
+            </button>
+          </Dropdown>
+        </div>
+      </div>
+      <Drawer placement="left" width="min(320px, 88vw)" title="导航菜单"
+        open={drawerOpen && !desktop} onClose={() => setDrawerOpen(false)}
+        styles={{ body: { padding: "8px 0" } }}>
+        <nav aria-label="移动端主导航">
+          <Menu mode="inline" items={items} selectedKeys={[menuPath]} onClick={() => setDrawerOpen(false)} />
+        </nav>
+      </Drawer>
+    </header>
   );
 };
 

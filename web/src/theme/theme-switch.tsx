@@ -7,6 +7,7 @@ export default function ThemeSwitch() {
   return (
     <div>
       <Switch
+        aria-label="深色模式"
         checked={theme === "dark"}
         onChange={toggleTheme}
         checkedChildren="🌙"

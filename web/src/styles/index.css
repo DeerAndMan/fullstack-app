@@ -1,46 +1,55 @@
 @import 'tailwindcss';
 
+:root {
+  --app-banner: linear-gradient(115deg, #25334a, #405674);
+  --app-line: #d9dee6;
+  --app-muted: #596576;
+  --app-color-bg-elevated: #fff;
+  --app-color-bg-container: #ffffff;
+}
+
 body {
   margin: 0;
-  padding: 0;
-}
-#root {
-  min-height: 100vh;
+  background: var(--app-color-bg-layout, #f5f6f8);
+  color: #252d3b;
+  --c-color: #252d3b;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-/* 全局主题样式 */
 body.dark {
-  background-color: #25262f;
-  color: #e0e0e0;
-  --c-color: #e0e0e0;
-}
-/* 确保所有页面容器在暗色模式下也有黑色背景 */
-body.dark #root {
-  background-color: #25262f;
-  min-height: 100vh;
-}
-/* 覆盖一些可能没有被主题变量覆盖到的元素 */
-body.dark .ant-layout {
-  background-color: #25262f;
-}
-body.dark .ant-layout-content {
-  background-color: #25262f;
+  color-scheme: dark;
+  --app-line: #3b424e;
+  --app-muted: #aab4c3;
+  --c-color: #e5e8ee;
+  color: var(--c-color);
+  background: var(--app-color-bg-layout, #171a20);
 }
 
-body.light {
-  background-color: #f5f2eb;
-  color: #000000d9;
-  --c-color: #000000d9;
-}
-body.light #root {
-  background-color: #f5f2eb;
-}
+#root { min-height: 100vh; }
 
-/* Tailwind CSS 变量 */
 @theme {
   --color-primary: var(--app-color-primary);
   --color-bg-base: var(--app-color-bg-base);
   --color-bg-container: var(--app-color-bg-container);
   --color-bg-elevated: var(--app-color-bg-elevated);
   --color-bg-layout: var(--app-color-bg-layout);
+}
+
+.trade-page canvas { max-width: 100%; }
+
+.trade-filters,
+.trade-filters .ant-space-item,
+.trade-filters .ant-picker { max-width: 100%; }
+
+@media (max-width: 640px) {
+  .trade-page > .ant-card-body { padding: 12px; }
+  .trade-calendar .ant-picker-panels { flex-direction: column; }
+  .trade-calendar .ant-picker-panel-container { max-height: 70dvh; overflow-y: auto; }
+  .ant-drawer .ant-drawer-body { padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .ant-table-wrapper .ant-table-pagination { row-gap: 8px; }
+}
+
+@media (pointer: coarse) and (max-width: 767px) {
+  .ant-input, .ant-input-number-input, .ant-picker-input input,
+  .ant-select .ant-select-selection-search-input, textarea { font-size: 16px; }
 }

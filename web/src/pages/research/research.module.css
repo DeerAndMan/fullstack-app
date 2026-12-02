@@ -94,13 +94,17 @@
 }
 
 .page {
-  max-width: 1440px;
-  padding: clamp(0px, 1vw, 16px);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--bar-height) - env(safe-area-inset-top) - 1px - var(--page-top) - var(--page-bottom));
+  min-height: 520px;
+  min-width: 0;
   margin-inline: auto;
 }
 
 .pageHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -258,8 +262,8 @@
   display: grid;
   grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
   gap: 18px;
-  height: calc(100dvh - 162px);
-  min-height: 440px;
+  flex: 1;
+  min-height: 0;
 }
 .sidebar,
 .chat,
@@ -267,7 +271,7 @@
 .skillItem {
   border: 1px solid var(--market-border);
   border-radius: 12px;
-  background: var(--market-surface, var(--ant-color-bg-container));
+  background: var(--app-color-bg-container);
 }
 .sidebar,
 .chat {
@@ -364,7 +368,7 @@
 }
 .welcome h2 {
   font-size: 1.45rem;
-  color: var(--market-text);
+  color: var(--c-color);
   margin: 0 0 8px;
 }
 .turn + .turn {
@@ -417,8 +421,8 @@
   padding: 8px 12px;
   border: 1px solid var(--market-border);
   border-radius: 8px;
-  background: var(--ant-color-bg-container, transparent);
-  color: var(--market-text);
+  background: var(--app-color-bg-container);
+  color: var(--c-color);
   font: inherit;
   line-height: 1.5;
 }
@@ -473,9 +477,8 @@
   .workspace {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 125px);
     gap: 8px;
-    min-height: 420px;
+    min-height: 0;
   }
   .chat {
     flex: 1;
@@ -485,6 +488,8 @@
   }
   .mobileToggle {
     display: block;
+    min-height: 40px;
+    padding-inline: 8px;
   }
   .historyBody {
     display: none;
@@ -591,4 +596,16 @@
   border-radius: 8px;
   text-align: center;
   color: var(--market-secondary);
+}
+
+@media (max-width: 600px) {
+  .settings { padding: 0; }
+  .skillEditor { padding: 14px; }
+  .skillItem { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; padding: 10px; }
+  .skillItem > button:last-child { grid-column: 3; grid-row: 1; }
+  .skillDescription { grid-column: 2 / -1; }
+  .sortGrip { width: 36px; height: 40px; }
+  .composeActions { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .composeActions > :first-child { width: 100%; }
+  .groupHeader { flex-wrap: wrap; }
 }

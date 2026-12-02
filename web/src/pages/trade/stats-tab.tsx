@@ -1,6 +1,9 @@
 import { useMemo } from "react";
 import { Button, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Statistic, Table, Tag } from "antd";
-import { DualAxes } from "@ant-design/charts";
+import { seriesColors } from "@/components/chart/chart-theme";
+import styles from "@/components/chart/chart.module.css";
+import TradeChart, { timeAxis, type ChartOption } from "@/components/chart/trade-chart";
+import type { LineSeriesOption } from "echarts/charts";
 import dayjs from "dayjs";
 
 import { groupByOptions, tradeStatsQuery } from "@/api/trade";
@@ -14,23 +17,9 @@ import type { PeriodStats } from "@/types/schema";
 
 const { RangePicker } = DatePicker;
 
-/**
- * 盈亏色板：正红负绿，与控制台/行情习惯一致。
- * 暗色主题下换用更亮的色阶，否则 #cf1322 / #3f8600 压在黑底上几乎看不清。
- */
 const PROFIT_COLORS = {
-  light: { up: "#cf1322", down: "#3f8600" },
-  dark: { up: "#ff4d4f", down: "#52c41a" },
-} as const;
-
-/**
- * 折线色板：三条折线各用一色，避免和盈亏红绿撞色。
- * 当期收益率用蓝、累计盈亏用金、累计收益率用紫，明暗主题下均有足够对比度。
- */
-const LINE_COLORS = {
-  rate: "#5B8FF9",
-  cumProfit: "#FAAD14",
-  cumRate: "#9254DE",
+  light: { up: "#bb5052", down: "#357a65" },
+  dark: { up: "#e78b89", down: "#79bea4" },
 } as const;
 
 /** 趋势图上的单个数据点 */
@@ -64,10 +53,10 @@ export default function StatsTab() {
   const { groupBy, setGroupBy, dateRange, setDateRange, bounds } = stateOperations;
   const { theme: mode } = useTheme();
 
-  const isDark = mode === "dark";
-  const palette = isDark ? PROFIT_COLORS.dark : PROFIT_COLORS.light;
+  const palette = PROFIT_COLORS[mode];
+  const [rateColor, profitColorLine, cumulativeRateColor] = seriesColors[mode];
   // 图表数值标签用中性高对比色，不再跟柱子同色（红字压红柱会糊成一片）
-  const labelFill = isDark ? "rgba(255, 255, 255, 0.88)" : "rgba(0, 0, 0, 0.85)";
+  const labelFill = mode === "dark" ? "#c9d3e1" : "#47586c";
 
   const profitColor = (value: number) =>
     value > 0 ? palette.up : value < 0 ? palette.down : undefined;
@@ -88,7 +77,6 @@ export default function StatsTab() {
   // 两条累计线都从查询区间的起点起算，所以选月度看到的就是本月累计，
   // 周度 / 半年度 / 年度 / 整体同理，跟着查询区间走。
   // 累计盈亏按金额直接相加；累计收益率按日收益率复利连乘，口径与后端 overall 一致。
-  // 字段名直接用中文，G2 的图例会拿 yField 当系列名，这样不会显示成 profit / rate。
   const trendData = useMemo<TrendPoint[]>(() => {
     let cumProfit = 0;
     let nav = 1;
@@ -138,145 +126,52 @@ export default function StatsTab() {
   // 明细表反序：最新日期排最上面，和图表的时间轴方向刻意区分开
   const tableData = useMemo(() => [...list].reverse(), [list]);
 
-  // 数据点多时挂上缩略滑块，避免横轴挤在一起
-  const needSlider = trendData.length > 24;
-
-  const percentFormatter = (v: number) => `${v}%`;
-
-  /**
-   * 累计线的极值标签：只在最高 / 最低点写数值，其余点输出空串。
-   * selector 先按数据索引筛掉非极值点；text 再按值兜一层底，
-   * 这样即使 selector 因图形结构调整失效，也不会退化成给每个点都打标。
-   */
-  const extremeLabel = (field: CumField, ext: Extreme, color: string, format: (v: number) => string) => ({
-    text: (d: TrendPoint) =>
-      d[field] === ext.maxValue
-        ? `最高 ${format(d[field])}`
-        : d[field] === ext.minValue
-          ? `最低 ${format(d[field])}`
-          : "",
-    selector: (labels: { index: number }[]) =>
-      labels.filter(l => l.index === ext.maxIndex || l.index === ext.minIndex),
-    style: {
-      fontSize: 11,
-      fontWeight: 600,
-      fill: color,
-      textBaseline: "bottom",
-      // 最高点标签上抬、最低点压到点下方，避免两个标签都贴着折线互相打架
-      dy: (d: TrendPoint) => (d[field] === ext.maxValue ? -6 : 16),
-    },
-    // exceedAdjust：贴近画布边缘时自动内收，避免标签被裁掉
-    transform: [{ type: "exceedAdjust" }],
-  });
-
-  const trendConfig = {
-    data: trendData,
-    xField: "period",
-    height: 340,
-    legend: true,
-    // 图表自身也要跟随明暗主题，否则暗色模式下坐标轴/图例文字仍是深色，几乎看不见
-    theme: isDark ? "classicDark" : "classic",
-    // 顶部留白，给柱子上方的数值标签腾出空间
-    insetTop: 18,
-    axis: {
-      // 标签自动旋转 + 自动隐藏，标签过密时不再竖排堆叠
-      x: { labelAutoRotate: true, labelAutoHide: true, labelAutoEllipsis: true },
-    },
-    // 图例颜色按 children 顺序指定，保证图例色块和图上实际的柱 / 线颜色一致
-    scale: {
-      color: {
-        range: [palette.up, LINE_COLORS.cumProfit, LINE_COLORS.rate, LINE_COLORS.cumRate],
-      },
-    },
-    ...(needSlider ? { slider: { x: { values: [0.7, 1] } } } : {}),
-    children: [
-      {
-        type: "interval",
-        yField: "区间盈亏",
-        // 与「累计盈亏」共用同一个金额刻度（左轴），两者单位相同，不能各画各的
-        scale: { y: { key: "money" } },
-        // 盈利红、亏损绿
-        style: { fill: (d: { 区间盈亏: number }) => (d.区间盈亏 >= 0 ? palette.up : palette.down) },
-        // 数值标签：正负柱一律画在柱体上边缘之外（负柱即 0 轴上方），
-        // 颜色用中性高对比色，不再跟柱子同色，避免红字压红柱看不清
+  const trendConfig = useMemo<ChartOption>(() => {
+    function cumulative(field: CumField, color: string, axis: number): LineSeriesOption {
+      const extreme = trendExtremes?.[field];
+      const unit = axis ? "%" : "";
+      return {
+        type: "line", name: field, yAxisIndex: axis, color, symbol: "circle", showAllSymbol: true,
+        symbolSize: (_, point) => point.dataIndex === extreme?.maxIndex || point.dataIndex === extreme?.minIndex ? 5 : 0,
+        data: trendData.map(point => point[field]),
+        tooltip: { valueFormatter: value => formatNumber(Number(value)) + unit },
         label: {
-          text: (d: { 区间盈亏: number }) => formatNumber(d.区间盈亏),
-          position: "top",
-          style: {
-            fontSize: 11,
-            fill: labelFill,
-            textBaseline: "bottom",
-            dy: -4,
-          },
-          // exceedAdjust：贴近画布顶部时自动内收，避免标签被裁掉
-          transform: [{ type: "exceedAdjust" }],
-        },
-        axis: { y: { position: "left", title: "盈亏金额" } },
-        tooltip: { items: [{ channel: "y", name: "区间盈亏", valueFormatter: formatNumber }] },
-      },
-      {
-        // 累计盈亏：查询区间内逐期累加的盈亏金额，走左侧金额轴
-        type: "line",
-        yField: "累计盈亏",
-        scale: { y: { key: "money" } },
-        style: { stroke: LINE_COLORS.cumProfit, lineWidth: 2 },
-        // 只在区间内的最高 / 最低点打标，不给每个点都写数值
-        ...(trendExtremes
-          ? {
-              label: extremeLabel(
-                "累计盈亏",
-                trendExtremes.累计盈亏,
-                LINE_COLORS.cumProfit,
-                formatNumber,
-              ),
-            }
-          : {}),
-        // 不写 axis：共享 key 的各层 axis 配置会被 deepMix 合并，
-        // 这里写 false 反而可能把柱子那层的左轴一起关掉，留空即复用同一根轴
-        tooltip: { items: [{ channel: "y", name: "累计盈亏", valueFormatter: formatNumber }] },
-      },
-      {
-        // 当期收益率：每一期自身的收益率，走右侧百分比轴
-        type: "line",
-        yField: "收益率",
-        scale: { y: { key: "rate" } },
-        style: { stroke: LINE_COLORS.rate, lineWidth: 2 },
-        axis: {
-          y: {
-            position: "right",
-            title: "收益率(%)",
-            style: { titleFill: LINE_COLORS.rate },
-            labelFormatter: percentFormatter,
+          show: true, fontSize: 11,
+          formatter: point => {
+            if (point.dataIndex === extreme?.maxIndex) return "最高 " + formatNumber(extreme.maxValue) + unit;
+            if (point.dataIndex === extreme?.minIndex) return "最低 " + formatNumber(extreme.minValue) + unit;
+            return "";
           },
         },
-        tooltip: {
-          items: [{ channel: "y", name: "收益率", valueFormatter: percentFormatter }],
+        labelLayout: { hideOverlap: true },
+      };
+    }
+    return {
+      ...timeAxis(trendData.map(point => point.period), trendData.length > 24 ? 70 : undefined),
+      yAxis: [
+        { type: "value", name: "盈亏金额" },
+        { type: "value", name: "收益率", axisLabel: { formatter: "{value}%" }, splitLine: { show: false } },
+      ],
+      series: [
+        {
+          type: "bar", name: "区间盈亏", color: palette.up, barMaxWidth: 26,
+          itemStyle: { opacity: 0.76 },
+          data: trendData.map(point => ({
+            value: point.区间盈亏, itemStyle: { color: point.区间盈亏 >= 0 ? palette.up : palette.down, borderRadius: point.区间盈亏 >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3] },
+          })),
+          label: { show: true, position: "top", fontSize: 10, color: labelFill, formatter: p => formatNumber(Number(p.value)) },
+          labelLayout: { hideOverlap: true },
         },
-      },
-      {
-        // 累计收益率：区间内按日收益率复利连乘得到，与右侧百分比轴共用刻度
-        type: "line",
-        yField: "累计收益率",
-        scale: { y: { key: "rate" } },
-        style: { stroke: LINE_COLORS.cumRate, lineWidth: 2 },
-        // 同上：只标区间内的最高 / 最低点
-        ...(trendExtremes
-          ? {
-              label: extremeLabel(
-                "累计收益率",
-                trendExtremes.累计收益率,
-                LINE_COLORS.cumRate,
-                percentFormatter,
-              ),
-            }
-          : {}),
-        // 同上：右侧百分比轴由「收益率」那一层定义，这里留空复用
-        tooltip: {
-          items: [{ channel: "y", name: "累计收益率", valueFormatter: percentFormatter }],
+        cumulative("累计盈亏", profitColorLine, 0),
+        {
+          type: "line", name: "收益率", yAxisIndex: 1, color: rateColor,
+          data: trendData.map(point => point.收益率), showSymbol: trendData.length === 1,
+          tooltip: { valueFormatter: value => formatNumber(Number(value)) + "%" },
         },
-      },
-    ],
-  };
+        cumulative("累计收益率", cumulativeRateColor, 1),
+      ],
+    };
+  }, [trendData, trendExtremes, palette, labelFill, rateColor, profitColorLine, cumulativeRateColor]);
 
   const columns: ColumnsType<PeriodStats> = [
     { title: "周期", dataIndex: "periodLabel", key: "periodLabel", fixed: "left", width: 130 },
@@ -366,7 +261,7 @@ export default function StatsTab() {
   return (
     <>
       <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
-        <Space size="middle">
+        <Space wrap size="middle" className="trade-filters">
           <span className="text-gray-500">汇总粒度</span>
           <Segmented<GroupByType>
             options={groupByOptions}
@@ -375,9 +270,10 @@ export default function StatsTab() {
           />
         </Space>
 
-        <Space size="middle">
+        <Space wrap size="middle" className="trade-filters">
           <span className="text-gray-500">汇总日期</span>
           <RangePicker
+            classNames={{ popup: { root: "trade-calendar" } }}
             value={dateRange ?? undefined}
             // 可选范围夹在真实数据边界内，避免选到没有快照的空区间
             minDate={bounds?.min}
@@ -454,38 +350,23 @@ export default function StatsTab() {
               </Col>
             </Row>
 
-            {/* 趋势：盈亏柱（带数值标签）+ 累计盈亏/收益率折线双轴，标题右侧给出两条累计线的极值 */}
-            <Card
-              size="small"
-              title="趋势"
-              className="mb-4"
-              extra={
-                trendExtremes ? (
-                  <Space size="large" wrap className="text-xs">
-                    <span>
-                      <span className="text-gray-400">累计盈亏</span>
-                      <span className="ml-2" style={{ color: LINE_COLORS.cumProfit }}>
-                        最高 {formatNumber(trendExtremes.累计盈亏.maxValue)}（
-                        {trendExtremes.累计盈亏.maxPeriod}）／ 最低{" "}
-                        {formatNumber(trendExtremes.累计盈亏.minValue)}（
-                        {trendExtremes.累计盈亏.minPeriod}）
-                      </span>
-                    </span>
-                    <span>
-                      <span className="text-gray-400">累计收益率</span>
-                      <span className="ml-2" style={{ color: LINE_COLORS.cumRate }}>
-                        最高 {trendExtremes.累计收益率.maxValue}%（
-                        {trendExtremes.累计收益率.maxPeriod}）／ 最低{" "}
-                        {trendExtremes.累计收益率.minValue}%（
-                        {trendExtremes.累计收益率.minPeriod}）
-                      </span>
-                    </span>
-                  </Space>
-                ) : null
-              }
-            >
-              <DualAxes {...trendConfig} />
-            </Card>
+            <div className="mb-4">
+              <TradeChart name="分期盈亏与累计收益趋势" option={trendConfig} empty={!trendData.length}>
+                {trendExtremes && <div className={styles.extremes}>
+                  {(["累计盈亏", "累计收益率"] as const).map(field => {
+                    const range = trendExtremes[field];
+                    const unit = field === "累计收益率" ? "%" : "";
+                    return (
+                      <div key={field}>
+                        <strong>{field}</strong>
+                        <span>最高 {formatNumber(range.maxValue)}{unit}（{range.maxPeriod}）</span>
+                        <span>最低 {formatNumber(range.minValue)}{unit}（{range.minPeriod}）</span>
+                      </div>
+                    );
+                  })}
+                </div>}
+              </TradeChart>
+            </div>
 
             {/* 分期明细 */}
             <Table<PeriodStats>

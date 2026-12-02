@@ -1,13 +1,16 @@
-.home {
-  max-width: 1120px;
-  margin: 0 auto;
-}
-
 .summary {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  align-items: baseline;
+  gap: clamp(8px, 1.5vw, 20px);
+  margin: 0 0 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  color: var(--market-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary strong {
+  color: var(--c-color);
+  font-weight: 600;
 }

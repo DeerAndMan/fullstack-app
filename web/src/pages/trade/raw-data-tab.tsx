@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { Button, Space, Switch, DatePicker } from "antd";
 import dayjs from "dayjs";
 
-import { DualAxesChart, LineChart } from "@/components";
+import { DualAxesChart, LineChart } from "@/components/chart";
 import { tradeListQuery } from "@/api/trade";
-import { times } from "@/utils/number";
+import styles from "@/components/chart/chart.module.css";
+import { formatNumber, times } from "@/utils/number";
 import { useGlobalStore } from "@/stores/global";
 
 import type { RangePickerProps } from "antd/es/date-picker";
@@ -28,20 +29,17 @@ const { RangePicker } = DatePicker;
 export default function RawDataTab() {
   const messageApi = useGlobalStore(s => s.messageApi);
 
-  const [lineData, setLineData] = useState<LineItem[]>([]);
-  const [lineTypeData, setLineTypeData] = useState<LineTypeItem[]>([]);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [closeNum, setCloseNum] = useState(false);
 
   const { queryList, stateOperations, operations } = tradeListQuery();
 
   // 梳理数据
-  const combingData = useCallback(() => {
-    if (!queryList.data || queryList.data.data.length === 0) return;
+  const { lineData, lineTypeData } = useMemo(() => {
     const list: LineItem[] = [];
     const listType: LineTypeItem[] = [];
 
-    queryList.data.data.forEach(l => {
+    queryList.data?.data.forEach(l => {
       const time = dayjs(l.date).format("YYYY-MM-DD HH:mm:ss");
       list.push({ time, value: Number(l.dryk), proportion: times(l.drhz, 100) });
 
@@ -50,8 +48,7 @@ export default function RawDataTab() {
       });
     });
 
-    setLineData(list);
-    setLineTypeData(listType);
+    return { lineData: list, lineTypeData: listType };
   }, [queryList.data]);
 
   const pickerChange = (val: RangePickerProps["value"]) => {
@@ -63,10 +60,6 @@ export default function RawDataTab() {
   const toggleAutoRefresh = (checked: boolean) => {
     setAutoRefresh(checked);
   };
-
-  useEffect(() => {
-    combingData();
-  }, [combingData]);
 
   useEffect(() => {
     let newTimer: ReturnType<typeof setInterval> | null = null;
@@ -105,10 +98,11 @@ export default function RawDataTab() {
 
   return (
     <>
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-bold">数据{lineData[lineData.length - 1]?.value}</h2>
-        <Space size="middle">
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
+        <p className={styles.latest}>最新盈亏 <strong>{lineData.length ? formatNumber(lineData[lineData.length - 1].value) : "—"}</strong></p>
+        <Space wrap size="middle" className="trade-filters">
           <RangePicker
+            classNames={{ popup: { root: "trade-calendar" } }}
             maxDate={dayjs()}
             defaultValue={[stateOperations.dateTime[0], stateOperations.dateTime[1]]}
             format={"YYYY-MM-DD"}
@@ -134,8 +128,10 @@ export default function RawDataTab() {
         </Space>
       </div>
 
-      <DualAxesChart data={lineData} closeNum={closeNum} />
-      <LineChart data={lineTypeData} />
+      <div className={styles.grid}>
+        <DualAxesChart data={lineData} closeNum={closeNum} />
+        <LineChart data={lineTypeData} />
+      </div>
     </>
   );
 }

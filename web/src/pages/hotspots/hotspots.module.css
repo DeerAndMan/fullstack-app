@@ -1,7 +1,6 @@
 .page {
-  max-width: 1440px;
+  min-width: 0;
   margin: 0 auto;
-  padding: clamp(0px, 1vw, 16px);
 }
 
 .header {
@@ -495,6 +494,7 @@
   width: 100%;
   height: clamp(310px, 40vw, 440px);
   cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
 }
 
 .stockCanvas:focus-visible {
@@ -507,4 +507,25 @@
   .stockChartCard :global(.ant-card-body) {
     padding: 12px;
   }
+}
+
+@media (max-width: 640px) {
+  .panel :global(.ant-card-head), .panel :global(.ant-card-body) { padding-inline: 12px; }
+  .panel :global(.ant-card-head-wrapper) { align-items: flex-start; }
+  .panel :global(.ant-card-extra) { max-width: 100%; margin-inline-start: 0; }
+  .panel :global(.ant-card-head-title) { flex: 1 0 auto; }
+  .page :global(.ant-segmented), .topicDrawer :global(.ant-segmented) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .page :global(.ant-segmented-group), .topicDrawer :global(.ant-segmented-group) { width: max-content; min-width: 100%; }
+  .headlines li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding-block: 10px;
+  }
+  .headlines .headlineTitle { grid-column: 1 / -1; grid-row: 1; white-space: normal; overflow-wrap: anywhere; }
+  .headlineSource { max-width: 100%; text-align: start; }
+  .refreshActions :global(.ant-btn) { min-height: 36px; }
 }

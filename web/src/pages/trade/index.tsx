@@ -8,7 +8,7 @@ import StatsTab from "./stats-tab";
  */
 export default function Trade() {
   return (
-    <Card>
+    <Card className="trade-page">
       <Tabs
         defaultActiveKey="raw"
         items={[

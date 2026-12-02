@@ -1,0 +1,80 @@
+.shell {
+  --gutter: clamp(12px, 2.5vw, 40px);
+  --shell-width: 1600px;
+  --bar-height: 60px;
+  --page-top: clamp(16px, 2vw, 32px);
+  --page-bottom: max(24px, env(safe-area-inset-bottom));
+  min-height: 100dvh;
+}
+
+.header {
+  position: sticky;
+  z-index: 50;
+  top: 0;
+  padding-top: env(safe-area-inset-top);
+  background: var(--app-color-bg-elevated);
+  border-bottom: 1px solid var(--app-line);
+}
+
+.bar,
+.content {
+  max-width: var(--shell-width);
+  margin-inline: auto;
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+  min-height: var(--bar-height);
+}
+
+.desktopNav {
+  flex: 1;
+  min-width: 0;
+}
+
+.desktopNav :global(.ant-menu) {
+  background: transparent;
+  border: 0;
+  line-height: 60px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.userLink,
+.avatar {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.userLink:hover, .avatar:hover { background: var(--app-color-bg-layout); }
+
+.bar .menuButton { display: none; }
+
+.content {
+  min-width: 0;
+  padding-top: var(--page-top);
+  padding-bottom: var(--page-bottom);
+}
+
+@media (max-width: 991.98px) {
+  .desktopNav { display: none; }
+  .shell { --bar-height: 52px; }
+  .bar { gap: 4px; }
+  .bar .menuButton { display: inline-flex; }
+  .bar .menuButton,
+  .account .userLink { width: 44px; height: 44px; }
+  .account { gap: 2px; }
+}

@@ -1,8 +1,9 @@
-import { Line } from "@ant-design/charts";
-
+import { useMemo } from "react";
+import type { LineSeriesOption } from "echarts/charts";
 import type { EnergyItem } from "@/types/schema";
-import type { LineConfig, Tooltip } from "@ant-design/charts";
 import { formatPercent } from "@/utils/number";
+import styles from "./chart.module.css";
+import TradeChart, { timeAxis, type ChartOption } from "./trade-chart";
 
 interface LineDataItem {
   time: string;
@@ -11,102 +12,60 @@ interface LineDataItem {
   total: EnergyItem;
 }
 
-type ToolTipItem = { title: string; items: { name: string; color: string; value: string }[] };
-
 export interface LineProps {
   data: LineDataItem[];
 }
 
-// const getCssVar = (name: string) => {
-//   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-// };
-// const colorPrimary = getCssVar("--app-color-primary");
-
-export default function LineChart(props: LineProps) {
-  const { data } = props;
-
-  const config: LineConfig = {
-    data,
-    xField: "time",
-    yField: "value",
-    colorField: "type",
-    point: { shapeField: "triangle", sizeField: 4 },
-    slider: { x: {} },
-    legend: {
-      color: {
-        // itemMarker: "plus",
-        // itemMarkerStroke: "text-primary",
-        // itemMarkerFill: "#bf3232",
-        // itemMarkerFillOpacity: 0.9,
-        // itemMarkerShadowColor: "#d3d3d3",
-      },
-    },
-    style: {
-      lineWidth: 2,
-      lineDash: (items: LineDataItem[]) => {
-        const { value } = items[items.length - 1];
-        return value < 0 ? [2, 4] : [0, 0];
-      },
-    },
-    interaction: {
+export default function LineChart({ data }: LineProps) {
+  const option = useMemo<ChartOption>(() => {
+    const groups = new Map<string, LineDataItem[]>();
+    for (const row of data) {
+      const group = groups.get(row.type);
+      if (group) group.push(row);
+      else groups.set(row.type, [row]);
+    }
+    const axes = timeAxis([...new Set(data.map(row => row.time))], 0);
+    return {
+      ...axes,
+      yAxis: { type: "value", name: "持仓盈亏" },
+      series: Array.from(groups, ([name, rows]): LineSeriesOption => ({
+        type: "line", name, symbol: "circle", showSymbol: rows.length === 1, symbolSize: 5,
+        data: rows.map(row => [row.time, row.value]),
+        lineStyle: { width: 2.3, type: rows[rows.length - 1].value < 0 ? "dashed" : "solid" },
+      })),
       tooltip: {
-        marker: false,
-        // shared: true,
-        // mount: "body",
-        render: (_e: HTMLElement, { title, items }: ToolTipItem) => {
-          const filterMap = new Map<string, EnergyItem>();
-          data.forEach(d => {
-            if (d.time === title) {
-              filterMap.set(title + " " + d.type, d.total);
-            }
-          });
-
-          return (
-            <div key={title}>
-              <h4>{title}</h4>
-              {items.map((item, index) => {
-                const { name, value, color } = item;
-                const nowData = filterMap.get(title + " " + name);
-                return (
-                  <div key={index}>
-                    <div
-                      style={{ margin: 0, display: "flex", justifyContent: "space-around", gap: 6 }}
-                    >
-                      <div>
-                        <span
-                          style={{
-                            display: "inline-block",
-                            width: 6,
-                            height: 6,
-                            borderRadius: "50%",
-                            backgroundColor: color,
-                            marginRight: 6,
-                          }}
-                        ></span>
-                        <span>{name}</span>
-                        {/* <span>{}</span> */}
-                      </div>
-                      <b>{value}</b>
-
-                      <b>
-                        【{nowData?.Zxjg}*{nowData?.Zqsl}={nowData?.Zxsz}】
-                      </b>
-                      <b>{formatPercent(nowData?.Drykbl)}</b>
-                      <b>{nowData?.Gfssmmce || 0}</b>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
+        trigger: "axis", confine: true, enterable: true,
+        extraCssText: "max-width:90%;max-height:65%;overflow:auto;white-space:normal;border-radius:8px;box-shadow:0 4px 16px #15213620;font-variant-numeric:tabular-nums",
+        formatter: params => {
+          const points = Array.isArray(params) ? params : [params];
+          const content = document.createElement("div");
+          const heading = document.createElement("strong");
+          heading.textContent = points[0]?.name ?? "";
+          content.append(heading);
+          for (const point of points) {
+            const row = groups.get(point.seriesName ?? "")?.[point.dataIndex];
+            if (!row) continue;
+            const { Zxjg, Zqsl, Zxsz, Drykbl, Gfssmmce } = row.total;
+            const item = document.createElement("div");
+            item.className = styles.stockRow;
+            const header = document.createElement("div");
+            header.className = styles.stockHeader;
+            const name = document.createElement("strong");
+            name.className = styles.stockName;
+            const dot = document.createElement("i");
+            if (typeof point.color === "string") dot.style.backgroundColor = point.color;
+            name.append(dot, row.type);
+            header.append(name, "盈亏 " + row.value + "（" + formatPercent(Drykbl) + "）");
+            const detail = document.createElement("div");
+            detail.className = styles.stockMeta;
+            detail.textContent = "现价 " + Zxjg + " × " + Zqsl + " 股 = " + Zxsz + " · 股份变动 " + (Gfssmmce || 0);
+            item.append(header, detail);
+            content.append(item);
+          }
+          return content;
         },
-      } as Tooltip,
-    },
-  };
-
-  return (
-    <div>
-      <Line {...config} />
-    </div>
-  );
+      },
+    };
+  }, [data]);
+  return <TradeChart name="持仓盈亏走势" option={option} empty={!data.length} />;
 }

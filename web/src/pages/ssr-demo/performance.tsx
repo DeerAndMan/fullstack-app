@@ -33,8 +33,8 @@ export const SSRPerformance = () => {
         后可交互。
       </Paragraph>
 
-      <Row gutter={16} style={{ marginBottom: 24 }}>
-        <Col span={8}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={8}>
           <Card>
             <Statistic
               title="服务端渲染时间"
@@ -44,7 +44,7 @@ export const SSRPerformance = () => {
             />
           </Card>
         </Col>
-        <Col span={8}>
+        <Col xs={24} sm={8}>
           <Card>
             <Statistic
               title="页面加载标记"
@@ -54,7 +54,7 @@ export const SSRPerformance = () => {
             />
           </Card>
         </Col>
-        <Col span={8}>
+        <Col xs={24} sm={8}>
           <Card>
             <Statistic
               title="交互次数"
@@ -71,7 +71,7 @@ export const SSRPerformance = () => {
           <Paragraph>
             通过连续点击按钮测试 hydration 后的客户端响应能力。
           </Paragraph>
-          <Space>
+          <Space wrap>
             <Button type="primary" size="large" onClick={handleClick}>
               点击测试：{counter}
             </Button>

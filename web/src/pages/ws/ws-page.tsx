@@ -32,7 +32,7 @@ export const WsPage = () => {
   }, []);
 
   return (
-    <div className="p-4">
+    <div className="mx-auto max-w-4xl wrap-anywhere">
       <h1 className="text-2xl font-bold mb-4">WebSocket 测试</h1>
       <div className="space-y-2">
         {wsData.length === 0 ? (

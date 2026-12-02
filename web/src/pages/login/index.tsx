@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Button, Checkbox, Form, Input } from "antd";
+import { FundOutlined } from "@ant-design/icons";
+import styles from "./login.module.css";
 import { toast } from "react-toastify";
 import { setAuthCookie } from "@/utils";
 import { useAuthStore } from "@/stores/auth";
@@ -46,22 +48,18 @@ export const Login = () => {
   };
 
   return (
-    <div className="flex h-screen w-full">
-      <div className="hidden md:flex md:w-1/2 bg-emerald-600 items-center justify-center">
-        <div className="text-center text-white p-8">
-          <h1 className="text-4xl font-bold mb-4">欢迎使用系统</h1>
-          <p className="text-xl opacity-90">高效、安全的管理平台</p>
+    <main className={styles.page}>
+      <div className={styles.panel}>
+        <div className={styles.identity}>
+          <FundOutlined aria-hidden="true" />
+          <h1>工作台</h1>
         </div>
-      </div>
-
-      <div className="w-full md:w-1/2 flex items-center justify-center p-8">
-        <div className="w-full max-w-md bg-gray-50 rounded-lg shadow-md p-8 ">
-          <h2 className="text-xl font-bold text-center text-gray-800 mb-6">用户登录</h2>
-
+        <section className={styles.form}>
+          <h2>用户登录</h2>
           <Form
             name="basic"
-            labelCol={{ span: 8 }}
-            wrapperCol={{ span: 16 }}
+            layout="vertical"
+            size="large"
             initialValues={{
               ...((import.meta.env.MODE === "development" || import.meta.env.MODE === "test")
                 ? { username: "test_name", password: "112233TT__TT" }
@@ -70,8 +68,6 @@ export const Login = () => {
             }}
             onFinish={onFinish}
             onFinishFailed={onFinishFailed}
-            autoComplete="off"
-            className="w-full dark:text-white"
           >
             <Form.Item<FieldType>
               label="用户名"
@@ -79,7 +75,7 @@ export const Login = () => {
               rules={[{ required: true, message: "请输入用户名!" }]}
               normalize={value => value?.trim()}
             >
-              <Input className="rounded dark:bg-gray-700 dark:text-white dark:border-gray-600" />
+              <Input autoComplete="username" />
             </Form.Item>
 
             <Form.Item<FieldType>
@@ -88,26 +84,26 @@ export const Login = () => {
               rules={[{ required: true, message: "请输入密码!" }]}
               normalize={value => value?.trim()}
             >
-              <Input.Password className="rounded dark:bg-gray-700 dark:text-white dark:border-gray-600" />
+              <Input.Password autoComplete="current-password" />
             </Form.Item>
 
-            <Form.Item<FieldType> name="remember" valuePropName="checked" wrapperCol={{ offset: 8, span: 16 }}>
-              <Checkbox className="dark:text-gray-300">记住我</Checkbox>
+            <Form.Item<FieldType> name="remember" valuePropName="checked">
+              <Checkbox>记住我</Checkbox>
             </Form.Item>
 
-            <Form.Item wrapperCol={{ offset: 8, span: 16 }}>
+            <Form.Item>
               <Button
                 type="primary"
                 htmlType="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800"
+                block
               >
                 登录
               </Button>
             </Form.Item>
           </Form>
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 };
 

@@ -11,7 +11,7 @@
 - React 19
 - TypeScript 5.8，严格模式开启
 - Vite 8 + `@vitejs/plugin-react-swc`
-- Ant Design 5 + @ant-design/charts 2
+- Ant Design 5 + Apache ECharts 6（按需引入）
 - Tailwind CSS 4
 - Zustand 5
 - TanStack Query 5
