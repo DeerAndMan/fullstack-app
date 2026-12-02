@@ -43,7 +43,7 @@ func NewMySQL(cfg *config.MySQLConfig, serverMode string) (*gorm.DB, error) {
 }
 
 func AutoMigrate(db *gorm.DB) error {
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&model.User{},
 		&model.Role{},
 		&model.Menu{},
@@ -62,6 +62,14 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.TopicResearchSkillGroup{},
 		&model.TopicResearchSkill{},
 		&model.TopicResearchRun{},
+		&model.BankReportEntry{},
 		&model.BankReport{},
-	)
+	); err != nil {
+		return err
+	}
+	// Identical PDFs can be filed in different directories. EntryID now identifies a file.
+	if db.Migrator().HasIndex(&model.BankReport{}, "idx_bank_report_file") {
+		return db.Migrator().DropIndex(&model.BankReport{}, "idx_bank_report_file")
+	}
+	return nil
 }

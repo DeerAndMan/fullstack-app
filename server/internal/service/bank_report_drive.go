@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"fullstack-app/server/internal/model"
@@ -64,20 +65,36 @@ func reportObject(row model.BankReport) string {
 	return fmt.Sprintf("/%d-%s.pdf", row.UserID, row.Digest)
 }
 
-func (s *TopicResearchService) ImportBankReport(ctx context.Context, user uint, name string, data []byte, category string) (model.BankReport, error) {
+func validReportName(name string) bool {
+	return name != "" && name != "." && name != ".." && name == strings.TrimSpace(name) && utf8.ValidString(name) && utf8.RuneCountInString(name) <= 255 && !strings.ContainsAny(name, "/\\") && strings.IndexFunc(name, unicode.IsControl) == -1
+}
+
+func (s *TopicResearchService) CreateReportFolder(ctx context.Context, user, parent uint, name string) (model.BankReportEntry, error) {
+	if !validReportName(name) {
+		return model.BankReportEntry{}, errcode.New(400, "请输入有效文件夹名称，不能包含斜杠或首尾空格。", 400)
+	}
+	return s.repo.CreateBankReportFolder(ctx, user, parent, name)
+}
+
+func (s *TopicResearchService) ReportFolders(ctx context.Context, user uint) ([]model.BankReportEntry, error) {
+	return s.repo.BankReportFolders(ctx, user)
+}
+
+func (s *TopicResearchService) ImportBankReport(ctx context.Context, user, parent uint, name string, data []byte, category string) (model.BankReport, error) {
 	row := model.BankReport{UserID: user, Title: strings.TrimSpace(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))), Category: strings.TrimSpace(category), Status: "pending"}
-	if len(data) > MaxBankReportBytes || !bytes.HasPrefix(data, []byte("%PDF-")) || !strings.EqualFold(filepath.Ext(name), ".pdf") || row.Title == "" || utf8.RuneCountInString(row.Title) > 255 || utf8.RuneCountInString(row.Category) > 60 {
+	if !validReportName(name) || len(data) > MaxBankReportBytes || !bytes.HasPrefix(data, []byte("%PDF-")) || !strings.EqualFold(filepath.Ext(name), ".pdf") || row.Title == "" || utf8.RuneCountInString(row.Title) > 255 || utf8.RuneCountInString(row.Category) > 60 {
 		return row, errcode.New(400, "请选择 19 MiB 以内的 PDF。标题最长 255 字，分类最长 60 字。", 400)
 	}
 	row.Digest = fmt.Sprintf("%x", sha256.Sum256(data))
 	now := time.Now()
 	row.Storage, row.NextBackupAt = "s4", &now
-	res, err := s.requestReportObject(ctx, false, http.MethodPut, row, data)
-	if err != nil {
-		return row, err
-	}
-	res.Body.Close()
-	return s.repo.AddBankReport(ctx, row)
+	return s.repo.ImportReportFile(ctx, parent, name, row, func(file model.BankReport) error {
+		res, err := s.requestReportObject(ctx, false, http.MethodPut, file, data)
+		if err != nil {
+			return err
+		}
+		return res.Body.Close()
+	})
 }
 
 func (s *TopicResearchService) downloadReport(ctx context.Context, row model.BankReport) ([]byte, error) {

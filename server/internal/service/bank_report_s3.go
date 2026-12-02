@@ -13,6 +13,7 @@ import (
 	"fullstack-app/server/pkg/errcode"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	"github.com/aws/smithy-go/encoding/httpbinding"
 	"go.uber.org/zap"
 )
 
@@ -56,7 +57,11 @@ func (s *TopicResearchService) requestReportObject(ctx context.Context, backup b
 	if !ok {
 		return nil, errcode.New(503, store.name+" 的桶或密钥尚未配置完整。", 503)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, store.base+"/reports"+reportObject(row), bytes.NewReader(data))
+	object := "/reports" + reportObject(row)
+	if row.FilePath != "" {
+		object = fmt.Sprintf("/reports/%d/%s", row.UserID, row.FilePath)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, store.base+httpbinding.EscapePath(object, false), bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +70,7 @@ func (s *TopicResearchService) requestReportObject(ctx context.Context, backup b
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256(data))
 	req.Header.Set("X-Amz-Content-Sha256", hash)
-	if err := v4.NewSigner().SignHTTP(ctx, store.credentials, req, hash, "s3", store.region, time.Now()); err != nil {
+	if err := v4.NewSigner(func(o *v4.SignerOptions) { o.DisableURIPathEscaping = true }).SignHTTP(ctx, store.credentials, req, hash, "s3", store.region, time.Now()); err != nil {
 		return nil, err
 	}
 	client := *s.driveClient
@@ -126,7 +131,7 @@ func (s *TopicResearchService) runReportBackups(ctx context.Context) {
 		err = s.replicateReport(job, *row)
 		cancel()
 		if err == nil {
-			err = s.repo.CompleteReportBackup(ctx, row.ID)
+			err = s.repo.CompleteReportBackup(ctx, *row)
 		}
 		if err != nil && ctx.Err() == nil {
 			zap.L().Warn("retry report backup later", zap.Uint("report", row.ID), zap.Error(err))

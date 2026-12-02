@@ -10,6 +10,7 @@ func registerTopicResearchRoutes(protected *route.RouterGroup, handler *handlerv
 	reports := protected.Group("/reports")
 	reports.GET("", handler.BankReports)
 	reports.POST("", handler.ImportBankReport)
+	reports.POST("/folders", handler.CreateReportFolder)
 	reports.PUT("/:id", handler.EditBankReport)
 	reports.GET("/:id/pdf", handler.BankReportPDF)
 	reports.POST("/:id/retry", handler.RetryBankReport)

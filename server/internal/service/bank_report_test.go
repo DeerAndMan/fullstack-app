@@ -107,3 +107,34 @@ func TestReportObjectBackupAndFailover(t *testing.T) {
 		t.Fatal("corrupt backup served")
 	}
 }
+
+func TestReportDirectoryObjectKeys(t *testing.T) {
+	var settings config.ResearchConfig
+	settings.S4 = config.ObjectStorageConfig{Bucket: "reports-test", AccessKeyID: "test", SecretAccessKey: "test"}
+	settings.R2.ObjectStorageConfig = settings.S4
+	settings.R2.AccountID = strings.Repeat("a", 32)
+	s := NewTopicResearchService(nil, nil, settings)
+	row := model.BankReport{UserID: 14, FilePath: "高盛/2027 Outlook/展望 #1+50%?.pdf"}
+	for _, backup := range []bool{false, true} {
+		prefix := "/reports/14/"
+		if backup {
+			prefix = "/reports-test" + prefix
+		}
+		s.driveClient.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Path != prefix+row.FilePath || req.URL.RawQuery != "" || req.URL.Fragment != "" || !strings.HasSuffix(req.URL.EscapedPath(), "/%E5%B1%95%E6%9C%9B%20%231%2B50%25%3F.pdf") {
+				t.Fatalf("incorrect object key: %s", req.URL.EscapedPath())
+			}
+			return marketTestResponse(req, 200, ""), nil
+		})
+		res, err := s.requestReportObject(context.Background(), backup, http.MethodGet, row, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+	}
+	for _, invalid := range []string{"", ".", "..", "A/B", "A\\B", "file\n.pdf", " trailing "} {
+		if validReportName(invalid) {
+			t.Fatalf("accepted invalid name %q", invalid)
+		}
+	}
+}

@@ -5,10 +5,12 @@ import { researchError } from "../research/research-data";
 import { editReport, uploadReport, type BankReport, type Metadata } from "./data";
 
 export function ImportReports({
+  folder,
   categories,
   close,
   saved,
 }: {
+  folder: { id: number; path: string };
   categories: string[];
   close: () => void;
   saved: (id: number) => void;
@@ -26,7 +28,7 @@ export function ImportReports({
         setProgress(`正在导入 ${i + 1} / ${files.length} · ${file.name}`);
         try {
           if (file.size > 19 * 1024 * 1024) throw new Error("超过 19 MiB");
-          const row = await uploadReport(file, category.trim());
+          const row = await uploadReport(file, category.trim(), folder.id);
           saved(row.id);
         } catch (error) {
           failed.push(file);
@@ -54,14 +56,23 @@ export function ImportReports({
           <Button disabled={job.isPending} onClick={close}>
             取消
           </Button>
-          <Button type="primary" disabled={!files.length} loading={job.isPending} onClick={() => job.mutate()}>
+          <Button
+            type="primary"
+            disabled={!files.length}
+            loading={job.isPending}
+            onClick={() => job.mutate()}
+          >
             {errors.length ? "重试失败文件" : "导入并提炼"}
           </Button>
         </>
       }
     >
       <Form layout="vertical">
-        <Form.Item label="研报文件" extra="可多选 PDF，每份最多 19 MiB。原件上传至缤纷云 S4，正文交给 DeepSeek 提炼。">
+        <Form.Item label="保存位置">研报库 / {folder.path || "根目录"}</Form.Item>
+        <Form.Item
+          label="研报文件"
+          extra="可多选 PDF，每份最多 19 MiB。原件上传至缤纷云 S4，正文交给 DeepSeek 提炼。"
+        >
           <input
             aria-label="研报文件"
             type="file"

@@ -6,6 +6,7 @@ const base = "/api/v1/reports";
 const report = z.object({
   id: z.number(),
   title: z.string(),
+  filePath: z.string().default(""),
   institution: z.string(),
   published: z.string(),
   category: z.string(),
@@ -23,14 +24,28 @@ const report = z.object({
 export type BankReport = z.infer<typeof report>;
 export type Metadata = Pick<BankReport, "title" | "institution" | "published" | "category">;
 export const categoryOf = (row: BankReport) => row.category || row.suggestedCategory || "未分类";
-export const listReports = async () =>
-  (await RequestGet(base, { schema: z.object({ reports: z.array(report), driveConfigured: z.boolean(), backupConfigured: z.boolean().optional() }) })).data;
-export const editReport = (id: number, meta: Metadata) => RequestPut(`${base}/${id}`, meta, { schema: report });
+const folder = z.object({ id: z.number(), parentId: z.number(), name: z.string(), path: z.string() });
+export type ReportFolder = z.infer<typeof folder>;
+export const createFolder = (parentId: number, name: string) =>
+  RequestPost(base + "/folders", { parentId, name }, { schema: folder });
+const catalogSchema = z.object({
+  folders: z.array(folder).default([]),
+  reports: z.array(report),
+  driveConfigured: z.boolean(),
+  backupConfigured: z.boolean().optional(),
+});
+export async function listReports() {
+  const response = await RequestGet(base, { schema: catalogSchema });
+  return catalogSchema.parse(response.data);
+}
+export const editReport = (id: number, meta: Metadata) =>
+  RequestPut(`${base}/${id}`, meta, { schema: report });
 export const retryReport = (id: number) => RequestPost(`${base}/${id}/retry`, {}, { schema: report });
-export async function uploadReport(file: File, category: string) {
+export async function uploadReport(file: File, category: string, folderId: number) {
   const form = new FormData();
   form.append("file", file);
   form.append("category", category);
+  form.append("folderId", String(folderId));
   const res = await request.postForm(base, form);
   return report.parse(res.data);
 }
