@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useState } from "react";
 import { Button, Space, Switch, DatePicker } from "antd";
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
 
 import { DualAxesChart, LineChart } from "@/components/chart";
 import { tradeListQuery } from "@/api/trade";
@@ -22,6 +23,7 @@ interface LineTypeItem extends Omit<LineItem, "proportion"> {
 }
 
 const { RangePicker } = DatePicker;
+dayjs.extend(utc);
 
 /**
  * 原始推送数据视图：按分钟级推送展示当日盈亏与各持仓明细，支持盘中自动刷新。
@@ -40,7 +42,13 @@ export default function RawDataTab() {
     const listType: LineTypeItem[] = [];
 
     queryList.data?.data.forEach(l => {
-      const time = dayjs(l.date).format("YYYY-MM-DD HH:mm:ss");
+      // 无偏移的数据库时间已是北京时间，带偏移的时间先转换到同一交易时区。
+      const timestamp = dayjs(l.date);
+      const marketTime = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(l.date) ? timestamp.utcOffset(480) : timestamp;
+      const minute = marketTime.hour() * 60 + marketTime.minute();
+      if (minute >= 11 * 60 + 35 && minute < 13 * 60) return;
+
+      const time = marketTime.format("YYYY-MM-DD HH:mm:ss");
       list.push({ time, value: Number(l.dryk), proportion: times(l.drhz, 100) });
 
       l.positions.forEach(p => {
