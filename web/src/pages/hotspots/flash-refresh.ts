@@ -28,7 +28,9 @@ function storedDeadline(fallback: number) {
   }
 }
 
-export function useFlashRefresh(feed: MarketFeed, query: Pick<MarketQuery, "refetch" | "fetchStatus" | "dataUpdatedAt" | "errorUpdatedAt">) {
+export function useFlashRefresh(feed: MarketFeed | "all", query: Pick<MarketQuery, "fetchStatus" | "dataUpdatedAt" | "errorUpdatedAt"> & {
+  refetch: (options: { cancelRefetch: boolean }) => Promise<unknown>;
+}) {
   const [now, setNow] = useState(Date.now);
   const { cutoff, nextDay } = beijingRefreshTimes(now);
   const [enabledUntil, setEnabledUntil] = useState(() => storedDeadline(cutoff));

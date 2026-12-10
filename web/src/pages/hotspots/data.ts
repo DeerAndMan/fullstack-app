@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { RequestGet } from "@/api/request-schema";
@@ -111,10 +111,10 @@ export const marketFeeds = {
 export type MarketFeed = keyof typeof marketFeeds;
 type MarketParams = { date?: string; symbol?: string };
 
-export function useMarketFeed(feed: MarketFeed, params?: MarketParams, enabled = true) {
+export function marketFeedOptions(feed: MarketFeed, params?: MarketParams, enabled = true) {
   const flash = feed === "flash" || feed.startsWith("flash-");
   const valuation = feed === "stock-valuation";
-  return useQuery({
+  return queryOptions({
     enabled,
     queryKey: ["market", feed, params],
     queryFn: async ({ signal }) =>
@@ -129,6 +129,10 @@ export function useMarketFeed(feed: MarketFeed, params?: MarketParams, enabled =
     networkMode: flash ? "always" : undefined,
     retry: false,
   });
+}
+
+export function useMarketFeed(feed: MarketFeed, params?: MarketParams, enabled = true) {
+  return useQuery(marketFeedOptions(feed, params, enabled));
 }
 
 export type MarketQuery = ReturnType<typeof useMarketFeed>;

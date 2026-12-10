@@ -164,6 +164,20 @@
   flex: 1 1 0;
 }
 
+.headlineMeta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--market-secondary);
+}
+
+.headlineMeta .feedBadge {
+  min-inline-size: 5em;
+  margin-inline-end: 0;
+  text-align: center;
+}
+
 .headlineSource {
   flex: 0 1 auto;
   max-width: 24%;

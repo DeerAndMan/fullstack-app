@@ -4,9 +4,9 @@ import { useSearchParams } from "react-router-dom";
 import type { MarketFeed } from "./data";
 
 type SourceOption = { value: MarketFeed; label: string };
-type SourceOptions<T extends MarketFeed> = readonly [{ value: T }, ...{ value: T }[]];
+type SourceOptions<T extends string> = readonly [{ value: T }, ...{ value: T }[]];
 
-const sessionSources = new Map<string, MarketFeed>();
+const sessionSources = new Map<string, string>();
 const sourceListeners = new Set<() => void>();
 
 function subscribeSources(listener: () => void) {
@@ -18,7 +18,7 @@ function subscribeSources(listener: () => void) {
   };
 }
 
-export function useRememberedMarketSource<T extends MarketFeed>(key: string, options: SourceOptions<T>) {
+export function useRememberedMarketSource<T extends string>(key: string, options: SourceOptions<T>) {
   const storageKey = `market.source.${key}`;
   const remembered = useSyncExternalStore(subscribeSources, () => {
     const sessionValue = sessionSources.get(storageKey);
