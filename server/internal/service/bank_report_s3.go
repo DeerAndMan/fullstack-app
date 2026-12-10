@@ -53,20 +53,24 @@ func (s *TopicResearchService) ReportDriveConfigured() bool  { _, ok := s.report
 func (s *TopicResearchService) ReportBackupConfigured() bool { _, ok := s.reportStore(true); return ok }
 
 func (s *TopicResearchService) requestReportObject(ctx context.Context, backup bool, method string, row model.BankReport, data []byte) (*http.Response, error) {
-	store, ok := s.reportStore(backup)
-	if !ok {
-		return nil, errcode.New(503, store.name+" 的桶或密钥尚未配置完整。", 503)
-	}
 	object := "/reports" + reportObject(row)
 	if row.FilePath != "" {
 		object = fmt.Sprintf("/reports/%d/%s", row.UserID, row.FilePath)
+	}
+	return s.requestStorageObject(ctx, backup, method, object, "application/pdf", data)
+}
+
+func (s *TopicResearchService) requestStorageObject(ctx context.Context, backup bool, method, object, contentType string, data []byte) (*http.Response, error) {
+	store, ok := s.reportStore(backup)
+	if !ok {
+		return nil, errcode.New(503, store.name+" 的桶或密钥尚未配置完整。", 503)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, store.base+httpbinding.EscapePath(object, false), bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
 	if method == http.MethodPut {
-		req.Header.Set("Content-Type", "application/pdf")
+		req.Header.Set("Content-Type", contentType)
 	}
 	hash := fmt.Sprintf("%x", sha256.Sum256(data))
 	req.Header.Set("X-Amz-Content-Sha256", hash)

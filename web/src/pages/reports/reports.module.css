@@ -59,6 +59,7 @@
   gap: 10px;
 }
 .headerActions {
+  flex-wrap: wrap;
   gap: 20px;
 }
 .headerActions a {
@@ -658,4 +659,13 @@
   .archiveArt {
     display: none;
   }
+}
+
+.attachmentViewer {
+  height: var(--attachment-viewer-height, max(320px, calc(100dvh - 150px)));
+  margin-top: 12px;
+}
+.attachmentText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

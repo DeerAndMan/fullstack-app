@@ -52,6 +52,8 @@ const resultSchema = z.object({
 export const runSchema = z.object({
   id: z.number(), question: z.string(), model: z.string(),
   status: z.enum(["running", "done", "failed"]), created_at: z.string(), updated_at: z.string(),
+  starred: z.boolean().optional(), archived: z.boolean().optional(),
+  attachments: z.array(z.object({ id: z.number().optional(), name: z.string(), size: z.number() })).optional(),
   referenceId: z.number().optional(), error: z.string().optional(),
   skills: z.array(researchSkillSchema).optional(), result: resultSchema.optional(),
 });
@@ -96,11 +98,37 @@ export const orderResearchSkills = ({ skills, moved }: SkillOrder) =>
 export const listResearchRuns = async (before?: number) =>
   (await RequestGet(`${apiPathsV1.topicResearch}/runs`, { params: { before }, schema: z.array(runSchema) })).data;
 
+type ConversationChange = { id: number; action: "delete" | "star" | "unstar" | "archive" | "restore" };
+
+export async function changeConversation({ id, action }: ConversationChange) {
+  const url = `${apiPathsV1.topicResearch}/conversations/${id}`;
+  if (action === "delete") return RequestDelete(url, { schema: z.boolean() });
+  const fields = action === "star" || action === "unstar"
+    ? { starred: action === "star" } : { archived: action === "archive" };
+  return RequestPut(url, fields, { schema: z.boolean() });
+}
+
 export const readResearchRun = async (id: number) =>
   (await RequestGet(`${apiPathsV1.topicResearch}/runs/${id}`, { schema: runSchema })).data;
 
-export const startResearchRun = async (values: { question: string; skillIds: string[]; referenceId?: number }) =>
-  (await RequestPost(`${apiPathsV1.topicResearch}/runs`, values, { schema: runSchema })).data;
+function encodeFile(file: File): Promise<{ name: string; data: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`无法读取附件「${file.name}」，请重新选择。`));
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve({ name: file.name, data: url.slice(url.indexOf(",") + 1) });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export const startResearchRun = async ({ files, ...values }: {
+  question: string; skillIds: string[]; referenceId?: number; files?: File[];
+}) => {
+  const attachments = files?.length ? await Promise.all(files.map(encodeFile)) : undefined;
+  return (await RequestPost(`${apiPathsV1.topicResearch}/runs`, { ...values, attachments }, { schema: runSchema })).data;
+};
 
 export function researchError(error: unknown, fallback: string) {
   return typeof error === "object" && error && "message" in error && typeof error.message === "string"

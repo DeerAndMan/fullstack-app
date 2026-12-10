@@ -17,7 +17,31 @@ type TopicResearchSkill struct {
 	SortOrder    int     `gorm:"not null;default:0" json:"-"`
 }
 
+type ResearchAttachmentInfo struct {
+	ID   uint   `json:"id,omitempty"`
+	Name string `json:"name"`
+	Size int    `json:"size"`
+}
+
+type TopicResearchFile struct {
+	DeepSeekFileID    string `gorm:"size:128;column:deep_seek_file_id"`
+	DeepSeekExpiresAt int64  `gorm:"column:deep_seek_expires_at"`
+	ID                uint   `gorm:"primaryKey"`
+	UserID            uint   `gorm:"index:idx_research_file_run;not null"`
+	RunID             uint   `gorm:"index:idx_research_file_run;not null"`
+	Name              string `gorm:"size:255;not null"`
+	ObjectKey         string `gorm:"size:180;not null"`
+	Size              int    `gorm:"not null"`
+	Digest            string `gorm:"size:64;not null"`
+}
+
 type TopicResearchRun struct {
+	Starred          bool                     `gorm:"not null;default:false" json:"starred,omitempty"`
+	Archived         bool                     `gorm:"not null;default:false" json:"archived,omitempty"`
+	Attachments      []ResearchAttachmentInfo `gorm:"serializer:json;type:text" json:"attachments,omitempty"`
+	AncestorFileRuns []uint                   `gorm:"serializer:json;type:text" json:"-"`
+	FileContextBytes int                      `gorm:"default:0" json:"-"`
+	FileContextCount int                      `gorm:"default:0" json:"-"`
 	BaseModel
 	UserID      uint   `gorm:"not null;index" json:"-"`
 	Question    string `gorm:"size:255;not null" json:"question"`

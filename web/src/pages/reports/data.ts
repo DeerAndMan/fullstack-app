@@ -67,3 +67,28 @@ export async function reportPDF(id: number, signal: AbortSignal) {
   }
   return res.data;
 }
+
+const attachmentBase = "/api/v1/topic-research/attachments";
+const attachment = z.object({
+  id: z.number(), runId: z.number(), name: z.string(), size: z.number(),
+  question: z.string(), createdAt: z.string(), objectKey: z.string(),
+});
+export type ChatAttachment = z.infer<typeof attachment>;
+
+export async function listAttachmentFolders() {
+  return (await RequestGet("/api/v1/topic-research/attachment-folders", { schema: z.array(z.string()) })).data;
+}
+
+export async function listAttachments(before: number, folder: string) {
+  const result = await RequestGet(attachmentBase, { params: { before, folder }, schema: attachment.array() });
+  return result.data;
+}
+
+export async function readAttachmentEntry(id: number) {
+  return (await RequestGet(`${attachmentBase}/${id}`, { schema: attachment })).data;
+}
+
+export async function readAttachment(id: number, signal: AbortSignal) {
+  const result = await request.get<Blob>(`${attachmentBase}/${id}/content`, { responseType: "blob", signal });
+  return result.data;
+}

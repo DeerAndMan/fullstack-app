@@ -5,6 +5,7 @@ import { BASE_API } from "@/api";
 import { useAuthStore } from "@/stores/auth";
 import { readResearchRun, runSchema } from "./research-data";
 import type { ResearchRun } from "./research-data";
+import AttachmentCards from "./attachment-cards";
 import ResearchResult from "./result";
 import styles from "./research.module.css";
 
@@ -13,11 +14,13 @@ export default function Turn({
   account,
   edit,
   expanded,
+  preview,
 }: {
   row: ResearchRun;
   account?: number;
   edit: (run: ResearchRun) => void;
   expanded: boolean;
+  preview: (file: {id: number; name: string}) => void;
 }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState("");
@@ -82,6 +85,9 @@ export default function Turn({
       <header className={styles.questionBubble}>
         <span>你</span>
         <p>{row.question}</p>
+        {!!run.attachments?.length && <AttachmentCards label="本轮附件" files={run.attachments}
+          canPreview={file => !!file.id}
+          preview={file => { if (file.id) preview({ id: file.id, name: file.name }); }} />}
         <button onClick={() => edit(run)}>编辑后重问</button>
       </header>
       {run.status === "running" ? (
@@ -91,6 +97,8 @@ export default function Turn({
           </p>
           {draft && <p className={styles.reply}>{draft}</p>}
         </>
+      ) : run.status === "failed" ? (
+        <Alert type="error" message={run.error || "查询失败，请重新提问。"} />
       ) : detail.isError ? (
         <Alert
           type="error"

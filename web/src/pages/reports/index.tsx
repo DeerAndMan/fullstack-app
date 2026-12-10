@@ -21,6 +21,7 @@ import { researchError } from "../research/research-data";
 import { categoryOf, createFolder, listReports, type ReportFolder } from "./data";
 import { EditReport, ImportReports } from "./forms";
 import { statuses } from "./detail";
+import { PaperClipOutlined } from "@ant-design/icons";
 import { ReportDrawer } from "./report-drawer";
 import styles from "./reports.module.css";
 
@@ -146,6 +147,7 @@ function Library({ account }: { account?: number }) {
             >
               导入研报
             </Button>
+            <Link to="/reports/attachments"><PaperClipOutlined /> 对话附件 <RightOutlined /></Link>
             <Link to="/research?library=1">
               <ReadOutlined /> 查询知识库 <RightOutlined />
             </Link>

@@ -88,9 +88,10 @@ type ResearchReport struct {
 }
 
 type ResearchRunRequest struct {
-	Question    string   `json:"question"`
-	SkillIDs    []string `json:"skillIds"`
-	ReferenceID uint     `json:"referenceId"`
+	Attachments []ResearchUpload `json:"attachments"`
+	Question    string           `json:"question"`
+	SkillIDs    []string         `json:"skillIds"`
+	ReferenceID uint             `json:"referenceId"`
 }
 
 type ResearchSkillRequest struct {
@@ -178,7 +179,7 @@ func (s *TopicResearchService) OrderSkills(ctx context.Context, userID uint, ids
 }
 
 func (s *TopicResearchService) Runs(ctx context.Context, userID, beforeID uint) ([]model.TopicResearchRun, error) {
-	if err := s.repo.ExpireRuns(ctx, userID, time.Now().Add(-3*time.Minute)); err != nil {
+	if err := s.repo.ExpireRuns(ctx, userID, time.Now().Add(-3*time.Minute), time.Now().Add(-attachmentRunTimeout-time.Minute)); err != nil {
 		return nil, err
 	}
 	return s.repo.Runs(ctx, userID, beforeID, 20)
@@ -192,8 +193,12 @@ func (s *TopicResearchService) Run(ctx context.Context, userID, id uint) (Resear
 	if err != nil {
 		return ResearchRunView{}, err
 	}
-	if record.Status == "running" && time.Since(record.CreatedAt) > 3*time.Minute {
-		if err = s.repo.ExpireRuns(ctx, userID, time.Now().Add(-3*time.Minute)); err != nil {
+	expiry := 3 * time.Minute
+	if record.FileContextCount > 0 {
+		expiry = attachmentRunTimeout + time.Minute
+	}
+	if record.Status == "running" && time.Since(record.CreatedAt) > expiry {
+		if err = s.repo.ExpireRuns(ctx, userID, time.Now().Add(-3*time.Minute), time.Now().Add(-attachmentRunTimeout-time.Minute)); err != nil {
 			return ResearchRunView{}, err
 		}
 		record, err = s.repo.Run(ctx, userID, id)
@@ -212,7 +217,15 @@ func (s *TopicResearchService) Run(ctx context.Context, userID, id uint) (Resear
 }
 
 func (s *TopicResearchService) Start(ctx context.Context, userID uint, req ResearchRunRequest) (model.TopicResearchRun, error) {
+	files, attachments, contextBytes, err := prepareResearchFiles(req.Attachments)
+	if err != nil {
+		return model.TopicResearchRun{}, err
+	}
+	contextCount := len(files)
 	question := strings.TrimSpace(req.Question)
+	if question == "" && len(files) > 0 {
+		question = "请分析本轮附件并总结主要发现。"
+	}
 	if question == "" || len([]rune(question)) > 120 || len(req.SkillIDs) > 8 {
 		return model.TopicResearchRun{}, errcode.New(400, "请输入 1–120 字的题材问题，最多附带 8 个可选 Skill。", http.StatusBadRequest)
 	}
@@ -235,10 +248,9 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 			return model.TopicResearchRun{}, errcode.ErrBadRequest
 		}
 	}
-	if key == "" && (usesReportLibrary(selected) || !(s.Reviews != nil && useMarketReview(question, selected))) {
-		return model.TopicResearchRun{}, errResearchKey
-	}
 	var reference *ResearchRunView
+	var history []string
+	var ancestorFileRuns []uint
 	if req.ReferenceID != 0 {
 		previous, err := s.Run(ctx, userID, req.ReferenceID)
 		if err != nil {
@@ -247,9 +259,17 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 		if previous.Status == "running" {
 			return model.TopicResearchRun{}, errResearchBusy
 		}
-		var history []string
+		ancestorFileRuns = slices.Clone(previous.AncestorFileRuns)
+		if len(previous.Attachments) > 0 {
+			ancestorFileRuns = append(ancestorFileRuns, previous.ID)
+		}
+		contextBytes += previous.FileContextBytes
+		contextCount += previous.FileContextCount
 		for turn := previous; ; {
 			text := turn.Question
+			if contextCount > 0 {
+				text = fmt.Sprintf("#%d %s", turn.ID, text)
+			}
 			if turn.Result != nil {
 				if reference == nil {
 					completed := turn
@@ -266,12 +286,41 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 				return model.TopicResearchRun{}, err
 			}
 		}
+		slices.Reverse(history)
 		if reference != nil {
-			slices.Reverse(history)
 			reference.History = history
 		}
 	}
 
+	if contextCount > 0 {
+		if contextCount > 32 || contextBytes > 24<<20 {
+			return model.TopicResearchRun{}, errcode.New(400, "这段对话的附件已达上限（32 个、合计 24 MB），请新建对话。", 400)
+		}
+		if contextCount > 20 {
+			// DeepSeek counts documents separately from inline images.
+			previousFiles, err := s.repo.ResearchFiles(ctx, userID, ancestorFileRuns)
+			if err != nil {
+				return model.TopicResearchRun{}, err
+			}
+			docs := 0
+			for _, file := range append(previousFiles, files...) {
+				if !isResearchImage(file.Name) {
+					docs++
+				}
+			}
+			if docs > 20 {
+				return model.TopicResearchRun{}, errcode.New(400, "每段对话最多可引用 20 份文档，请新建对话。", 400)
+			}
+		}
+		if !s.ReportDriveConfigured() {
+			return model.TopicResearchRun{}, errcode.New(503, "附件存储需要配置 research.s4 的桶和读写密钥。", 503)
+		}
+		if key == "" {
+			return model.TopicResearchRun{}, errResearchKey
+		}
+	} else if key == "" && (usesReportLibrary(selected) || !(s.Reviews != nil && useMarketReview(question, selected))) {
+		return model.TopicResearchRun{}, errResearchKey
+	}
 	if _, exists := s.active.LoadOrStore(userID, true); exists {
 		return model.TopicResearchRun{}, errResearchBusy
 	}
@@ -284,44 +333,74 @@ func (s *TopicResearchService) Start(ctx context.Context, userID uint, req Resea
 	release := func() { <-s.slots; s.active.Delete(userID) }
 	snapshot, _ := json.Marshal(selected)
 	row := model.TopicResearchRun{UserID: userID, Question: question, Model: researchModel, Status: "running",
+		Attachments: attachments, AncestorFileRuns: ancestorFileRuns, FileContextBytes: contextBytes, FileContextCount: contextCount,
 		ReferenceID: req.ReferenceID, SkillText: string(snapshot)}
-	if err = s.repo.AddRun(ctx, &row); err != nil {
+	if err = s.uploadResearchFiles(ctx, userID, files, req.Attachments); err != nil {
+		s.discardResearchFiles(files)
 		release()
+		return model.TopicResearchRun{}, err
+	}
+	req.Attachments = nil
+	if err = s.repo.AddRun(ctx, &row, files); err != nil {
+		s.discardResearchFiles(files)
+		release()
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return model.TopicResearchRun{}, errcode.ErrNotFound
+		}
 		return model.TopicResearchRun{}, err
 	}
 	go func() {
 		defer release()
 		defer s.phases.Delete(row.ID)
 		defer s.replies.Delete(row.ID)
-		job, cancel := context.WithTimeout(context.Background(), 130*time.Second)
+		timeout := 130 * time.Second
+		if contextCount > 0 {
+			timeout = attachmentRunTimeout
+		}
+		job, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		job = context.WithValue(job, researchRunKey{}, row.ID)
-		var report ResearchReport
+		report := ResearchReport{Topics: []string{}, Match: "all", Candidates: []ResearchCandidate{}, Sources: []ResearchSource{}, Notes: []string{}}
+		evidenceCtx := job
+		if contextCount > 0 {
+			var endEvidence context.CancelFunc
+			evidenceCtx, endEvidence = context.WithTimeout(job, 40*time.Second)
+			defer endEvidence()
+		}
 		library := usesReportLibrary(selected)
 		if library {
 			s.progress(job, "正在检索研报原文和已归档展望")
-			report = s.libraryEvidence(job, userID, question, reference)
-		} else {
+			report = s.libraryEvidence(evidenceCtx, userID, question, reference)
+		} else if contextCount == 0 || (key != "" && strings.TrimSpace(req.Question) != "") {
 			s.progress(job, "正在检索题材和公开资料")
-			report = s.investigate(job, key, question, selected, reference)
+			report = s.investigate(evidenceCtx, key, question, selected, reference)
 		}
 		s.progress(job, "正在撰写回答")
-		if library && len(report.Sources) == 0 {
+		status, errorText := "done", ""
+		if contextCount > 0 {
+			s.progress(job, "正在分析对话附件")
+			reply, replyErr := s.attachmentReply(job, row, history, selected, report)
+			if replyErr != nil {
+				status, errorText = "failed", replyErr.Error()
+			} else {
+				report.Reply = reply
+			}
+		} else if library && len(report.Sources) == 0 {
 			report.Reply = report.Conclusion
 		} else if key != "" {
 			report.Reply = s.streamReply(job, row.ID, key, question, selected, reference, report)
 		}
-		if library && report.Reply == "" {
+		if contextCount == 0 && library && report.Reply == "" {
 			report.Reply = "已找到相关研报，但本次 AI 回答未完成。可以展开查看原文出处，或重新提问。"
 		}
-		if report.Reply == "" && s.Reviews != nil && useMarketReview(question, selected) {
+		if contextCount == 0 && report.Reply == "" && s.Reviews != nil && useMarketReview(question, selected) {
 			report.Reply = report.Conclusion
 		}
 		data, err := json.Marshal(report)
 		save, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()
 		if err == nil {
-			err = s.repo.FinishRun(save, userID, row.ID, "done", string(data), "")
+			err = s.repo.FinishRun(save, userID, row.ID, status, string(data), errorText)
 		}
 		if err != nil {
 			zap.L().Warn("topic research result could not be saved", zap.Uint("run_id", row.ID), zap.Error(err))
@@ -675,4 +754,19 @@ func (s *TopicResearchService) Progress(id uint) string {
 		return message.(string)
 	}
 	return ""
+}
+
+func (s *TopicResearchService) SetConversationFlags(ctx context.Context, userID, id uint, starred, archived *bool) error {
+	if starred == nil && archived == nil {
+		return errcode.ErrBadRequest
+	}
+	return s.repo.SetConversationFlags(ctx, userID, id, starred, archived)
+}
+
+func (s *TopicResearchService) DeleteConversation(ctx context.Context, userID, id uint) error {
+	err := s.repo.DeleteConversation(ctx, userID, id)
+	if errors.Is(err, repository.ErrConversationRunning) {
+		return errcode.New(409, "对话中有正在进行的查询，请在完成后删除。", 409)
+	}
+	return err
 }

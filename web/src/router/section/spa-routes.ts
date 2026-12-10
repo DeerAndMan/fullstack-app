@@ -22,6 +22,8 @@ export const spaRoutes: SPARouteItem[] = [
   { path: "/data", title: "数据" },
   { path: "/research/skills", title: "Skill 管理" },
   { path: ROUTER_PATH.reports, title: "研报" },
+  { path: "/reports/attachments", title: "对话附件" },
+  { path: "/reports/attachments/:id", title: "附件预览" },
   { path: ROUTER_PATH.research, title: "AI查询" },
   { path: ROUTER_PATH.hotspots, title: "热点" },
   { path: ROUTER_PATH.marketReview, title: "复盘" },

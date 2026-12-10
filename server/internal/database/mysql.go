@@ -62,10 +62,24 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.TopicResearchSkillGroup{},
 		&model.TopicResearchSkill{},
 		&model.TopicResearchRun{},
+		&model.TopicResearchFile{},
 		&model.BankReportEntry{},
 		&model.BankReport{},
 	); err != nil {
 		return err
+	}
+	// Earlier installations stored the bytes in a required content column. Keep
+	// existing bytes readable while allowing new S4-backed rows to omit them.
+	var requiredContent int64
+	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'topic_research_files'
+    AND column_name = 'content' AND is_nullable = 'NO'`).Scan(&requiredContent).Error; err != nil {
+		return err
+	}
+	if requiredContent != 0 {
+		if err := db.Exec("ALTER TABLE topic_research_files MODIFY COLUMN content LONGBLOB NULL").Error; err != nil {
+			return err
+		}
 	}
 	// Identical PDFs can be filed in different directories. EntryID now identifies a file.
 	if db.Migrator().HasIndex(&model.BankReport{}, "idx_bank_report_file") {

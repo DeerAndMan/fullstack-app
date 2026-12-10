@@ -16,6 +16,7 @@ const HotspotsPage = lazy(() => import("@pages/hotspots"));
 const MarketReviewPage = lazy(() => import("@pages/hotspots/review"));
 const HotspotStockPage = lazy(() => import("@pages/hotspots/stock-detail"));
 const ResearchSkillsPage = lazy(() => import("@pages/research/skills"));
+const AttachmentLibrary = lazy(() => import("@pages/reports/attachment-library"));
 const ReportsPage = lazy(() => import("@pages/reports"));
 const ResearchPage = lazy(() => import("@pages/research"));
 export const WsPage = lazy(() => import("@/pages/ws/ws-page"));
@@ -49,7 +50,11 @@ const routerList: RouteObject[] = [
       },
       { path: "/data", element: <TradePage /> },
       { path: "/research/skills", element: <ResearchSkillsPage /> },
-      { path: ROUTER_PATH.reports, element: <ReportsPage /> },
+      { path: ROUTER_PATH.reports, children: [
+        { index: true, element: <ReportsPage /> },
+        { path: "attachments", element: <AttachmentLibrary /> },
+        { path: "attachments/:id", element: <AttachmentLibrary /> },
+      ] },
       { path: ROUTER_PATH.research, element: <ResearchPage /> },
       { path: ROUTER_PATH.hotspots, element: <HotspotsPage /> },
       { path: ROUTER_PATH.marketReview, element: <MarketReviewPage /> },

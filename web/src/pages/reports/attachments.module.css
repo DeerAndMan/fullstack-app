@@ -1,0 +1,65 @@
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+  color: var(--c-color);
+}
+.crumbs, .source, .previewAction { display: flex; align-items: center; gap: 8px; }
+.crumbs, .groupHeading time, .page small { font-size: .8rem; color: var(--app-muted); }
+.crumbs a:hover, .source:hover { text-decoration: underline; }
+.page h1, .page h2 { margin: 0; overflow-wrap: anywhere; }
+.pageHeading h1 { font-size: clamp(1.6rem, 3vw, 2.3rem); }
+.group, .paper {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-color-bg-container);
+}
+.groupHeading, .fileHeader { display: flex; align-items: center; gap: 16px; }
+.groupHeading {
+  justify-content: space-between;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-color-primary) 4%, var(--app-color-bg-container));
+}
+.groupHeading h2 { font-size: 1.05rem; margin-top: 4px; }
+.source, .previewAction { color: var(--app-color-primary); font-size: .86rem; white-space: nowrap; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li + li { border-top: 1px solid var(--app-line); }
+.row { display: flex; align-items: center; gap: 14px; padding: 15px 22px; color: inherit; }
+.row:hover, .row:focus-visible { background: var(--app-color-bg-layout); }
+.identity { display: grid; gap: 2px; min-width: 0; }
+.identity strong { font-weight: 600; overflow-wrap: anywhere; }
+.previewAction, .fileHeader .source { margin-left: auto; }
+.icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 40px;
+  place-items: center;
+  border-radius: 7px;
+  font-size: 21px;
+  background: color-mix(in srgb, currentColor 10%, var(--app-color-bg-container));
+}
+.word { color: #4072b1; }
+.sheet { color: #32835e; }
+.slides { color: #b46735; }
+.pdf { color: #bb535a; }
+.text { color: var(--app-muted); }
+.image { color: #8964ac; }
+.fileHeader h1 { font-size: clamp(1.2rem, 2.3vw, 1.8rem); }
+.paper { padding: 12px; }
+.more { justify-self: center; }
+@media(max-width: 600px) {
+  .page { gap: 14px; }
+  .groupHeading, .fileHeader { flex-wrap: wrap; gap: 8px; }
+  .groupHeading, .row { padding: 12px; }
+  .row { gap: 10px; }
+}
+
+.crumbs { flex-wrap: wrap; }
+.segment { display: inline-flex; gap: 8px; }
+.objectName, .identity code { overflow-wrap: anywhere; }
+.identity code { color: var(--app-muted); font-size: .78rem; }

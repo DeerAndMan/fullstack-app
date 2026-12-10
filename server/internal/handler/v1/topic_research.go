@@ -190,3 +190,25 @@ func (h *TopicResearchHandler) RotationAnalysis(ctx context.Context, c *app.Requ
 	}
 	researchResponse(ctx, c, result.Analysis, err)
 }
+
+func (h *TopicResearchHandler) SetConversationFlags(ctx context.Context, c *app.RequestContext) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	var req struct {
+		Starred  *bool `json:"starred"`
+		Archived *bool `json:"archived"`
+	}
+	if err != nil || id == 0 || c.BindJSON(&req) != nil {
+		researchResponse(ctx, c, nil, errcode.ErrBadRequest)
+		return
+	}
+	reportResponse(ctx, c, true, h.research.SetConversationFlags(ctx, middleware.GetUserID(c), uint(id), req.Starred, req.Archived))
+}
+
+func (h *TopicResearchHandler) DeleteConversation(ctx context.Context, c *app.RequestContext) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		researchResponse(ctx, c, nil, errcode.ErrBadRequest)
+		return
+	}
+	reportResponse(ctx, c, true, h.research.DeleteConversation(ctx, middleware.GetUserID(c), uint(id)))
+}

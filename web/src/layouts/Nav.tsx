@@ -40,6 +40,7 @@ export const Nav = () => {
     ? null : new Set(menuRoles?.map(item => item.link_url))), [role?.role_key, menuRoles]);
   const menuPath = matchPath(ROUTER_PATH.hotspotStock, location.pathname) ? ROUTER_PATH.hotspots
     : matchPath(ROUTER_PATH.subscribe.detail, location.pathname) ? ROUTER_PATH.subscribe.home
+    : location.pathname.startsWith("/reports/attachments") ? ROUTER_PATH.reports
     : location.pathname === "/research/skills" ? ROUTER_PATH.research : location.pathname;
 
   useEffect(() => { setDrawerOpen(false); }, [location.key, desktop]);

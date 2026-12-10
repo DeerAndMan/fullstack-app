@@ -331,7 +331,7 @@
 }
 .sidebar span,
 .sidebar summary,
-.questionBubble span,
+.questionBubble > span,
 .activity {
   font-size: 0.8rem;
   color: var(--market-secondary);
@@ -432,6 +432,7 @@
 }
 .editorMeta {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -609,3 +610,47 @@
   .composeActions > :first-child { width: 100%; }
   .groupHeader { flex-wrap: wrap; }
 }
+
+.attachmentCards { margin: 8px 0; min-width: 0; }
+.attachmentCards > strong {
+  display: block; color: var(--market-secondary); font-size: .78rem; font-weight: 600;
+}
+.attachmentCards ul {
+  list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 5px;
+}
+.attachmentCards li {
+  display: flex; min-width: 0; align-items: center; background: var(--app-color-bg-container);
+  border: 1px solid var(--app-line); border-radius: 8px;
+}
+.fileCard {
+  display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0;
+  padding: 7px 10px; text-align: left; background: transparent; border: 0; border-radius: 8px;
+}
+.fileCard:hover { background: var(--app-color-bg-layout); }
+.fileInfo { display: grid; gap: 2px; min-width: 0; }
+.fileInfo b { font-size: .88rem; color: var(--c-color); overflow-wrap: anywhere; }
+.fileInfo small { font-size: .72rem; color: var(--market-secondary); }
+.fileAction { white-space: nowrap; margin-left: auto; font-size: .78rem; }
+.removeFile { padding: 8px; background: transparent; border: 0; }
+.previewTitle { display: block; margin-right: 28px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.previewBody {
+  --attachment-viewer-height: min(75dvh, calc(100dvh - 140px));
+  max-height: min(78dvh, calc(100dvh - 110px));
+  overflow: auto;
+}
+
+.historyTabs {
+  display: flex; gap: 3px; margin: 10px 0; padding: 3px;
+  background: var(--app-color-bg-layout); border-radius: 8px;
+}
+.historyTabs button {
+  flex: 1; padding: 5px 0; border: 0; border-radius: 5px;
+  background: transparent; color: var(--market-secondary); font-size: .8rem; cursor: pointer;
+}
+.historyTabs [aria-pressed="true"] {
+  background: var(--app-color-bg-container); color: var(--market-accent); font-weight: 600;
+}
+.sessionTop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.sessionTop button.sessionMenu { width: 30px; height: 30px; text-align: center; border-radius: 6px; }
+.sessionMenu:hover { background: var(--app-color-bg-layout); }
+.sidebar .star { color: #b67a12; }

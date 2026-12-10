@@ -102,3 +102,48 @@ func (h *TopicResearchHandler) CreateReportFolder(ctx context.Context, c *app.Re
 	folder, err := h.research.CreateReportFolder(ctx, middleware.GetUserID(c), input.ParentID, input.Name)
 	reportResponse(ctx, c, folder, err)
 }
+
+func (h *TopicResearchHandler) ResearchFileFolders(ctx context.Context, c *app.RequestContext) {
+	folders, err := h.research.ResearchFileFolders(ctx, middleware.GetUserID(c))
+	c.Header("Cache-Control", "private, no-store")
+	reportResponse(ctx, c, folders, err)
+}
+
+func (h *TopicResearchHandler) ResearchFiles(ctx context.Context, c *app.RequestContext) {
+	before, err := strconv.ParseUint(c.DefaultQuery("before", "0"), 10, 32)
+	if err != nil {
+		reportResponse(ctx, c, nil, errcode.ErrBadRequest)
+		return
+	}
+	rows, err := h.research.ListResearchFiles(ctx, middleware.GetUserID(c), uint(before), c.Query("folder"))
+	c.Header("Cache-Control", "private, no-store")
+	reportResponse(ctx, c, rows, err)
+}
+
+func (h *TopicResearchHandler) ResearchFileEntry(ctx context.Context, c *app.RequestContext) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		reportResponse(ctx, c, nil, errcode.ErrBadRequest)
+		return
+	}
+	file, err := h.research.ResearchFileEntry(ctx, middleware.GetUserID(c), uint(id))
+	c.Header("Cache-Control", "private, no-store")
+	reportResponse(ctx, c, file, err)
+}
+
+func (h *TopicResearchHandler) ResearchFileContent(ctx context.Context, c *app.RequestContext) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		reportResponse(ctx, c, nil, errcode.ErrBadRequest)
+		return
+	}
+	data, contentType, err := h.research.ResearchFileContent(ctx, middleware.GetUserID(c), uint(id))
+	if err != nil {
+		reportResponse(ctx, c, nil, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Disposition", "attachment")
+	c.Data(200, contentType, data)
+}
