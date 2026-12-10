@@ -1,6 +1,5 @@
-import { memo, useEffect, useState } from "react";
-import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { useEffect, useState } from "react";
+import { MarkdownContent } from "@/components/markdown-content";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Skeleton } from "antd";
 import { BASE_API } from "@/api";
@@ -10,19 +9,6 @@ import type { ResearchRun } from "./research-data";
 import AttachmentCards from "./attachment-cards";
 import ResearchResult from "./result";
 import styles from "./research.module.css";
-
-const Reply = memo(function Reply({ text }: { text: string }) {
-  const html = DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true, breaks: true }), {
-    ALLOWED_TAGS: [
-      "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em", "del",
-      "a", "ul", "ol", "li", "blockquote", "pre", "code", "table", "thead", "tbody", "tr", "th", "td",
-    ],
-    ALLOWED_ATTR: ["href", "title", "start", "align"],
-    ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
-  });
-  return <div className={styles.reply} dangerouslySetInnerHTML={{ __html: html }} />;
-});
 
 export default function Turn({
   row,
@@ -110,7 +96,7 @@ export default function Turn({
           <p role="status" className={styles.activity}>
             {progress}…
           </p>
-          {draft && <Reply text={draft} />}
+          {draft && <MarkdownContent className={styles.reply} text={draft} />}
         </>
       ) : run.status === "failed" ? (
         <Alert type="error" message={run.error || "查询失败，请重新提问。"} />
@@ -124,7 +110,7 @@ export default function Turn({
         <Skeleton active />
       ) : (
         <>
-          {run.result?.reply && <Reply text={run.result.reply} />}
+          {run.result?.reply && <MarkdownContent className={styles.reply} text={run.result.reply} />}
           <details open={expanded && !run.result?.reply} className={styles.answer}>
             <summary>{run.result?.reply ? "查看完整研究资料" : "研究回答"}</summary>
             <ResearchResult run={run} />

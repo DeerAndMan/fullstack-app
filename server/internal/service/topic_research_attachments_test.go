@@ -62,7 +62,7 @@ func TestDeepSeekAttachmentFileProtocol(t *testing.T) {
 	s := NewTopicResearchService(nil, nil, config.ResearchConfig{DeepSeekAPIKey: "test-key"})
 	for _, tt := range []struct{ name, purpose string }{
 		{"年报.pdf", "rich_layout_recognition"}, {"说明.doc", "rich_layout_recognition"}, {"合同.docx", "rich_layout_recognition"}, {"概述.pptx", "rich_layout_recognition"},
-		{"数据.xls", "user_data"}, {"数据.xlsx", "user_data"}, {"表格.csv", "user_data"}, {"笔记.txt", "user_data"},
+		{"数据.xls", "user_data"}, {"数据.xlsx", "user_data"}, {"表格.csv", "user_data"}, {"笔记.txt", "user_data"}, {"笔记.MD", "user_data"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s.client.Transport = marketTestTransport(func(req *http.Request) (*http.Response, error) {

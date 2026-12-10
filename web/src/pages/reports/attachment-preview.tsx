@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Spin } from "antd";
 import type { ViewerClient } from "@zrimo/viewer";
+import { MarkdownContent } from "@/components/markdown-content";
 import { readAttachment } from "./data";
 import styles from "./reports.module.css";
 
@@ -21,6 +22,8 @@ export default function AttachmentPreview({ file }: { file: PreviewFile }) {
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [download, setDownload] = useState("");
+  const markdown = file.name.toLowerCase().endsWith(".md");
+  const textFile = markdown || file.name.toLowerCase().endsWith(".txt");
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -35,7 +38,7 @@ export default function AttachmentPreview({ file }: { file: PreviewFile }) {
       if (signal.aborted) return;
       objectUrl = URL.createObjectURL(blob);
       setDownload(objectUrl);
-      if (file.name.toLowerCase().endsWith(".txt")) {
+      if (textFile) {
         const value = await blob.text();
         if (!signal.aborted) setText(value);
       } else {
@@ -54,12 +57,12 @@ export default function AttachmentPreview({ file }: { file: PreviewFile }) {
       void client?.destroy();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [file, attempt]);
+  }, [file, attempt, textFile]);
   return <>
     {busy && <Spin aria-label="正在加载附件" />}
     {error && <Alert type="warning" showIcon message={error} action={<Button onClick={() => setAttempt(attempt + 1)}>重试</Button>} />}
     {download && (error || text !== undefined) && <a href={download} download={file.name}>下载原件</a>}
-    {text !== undefined && <pre className={styles.attachmentText}>{text}</pre>}
-    <div ref={container} hidden={!!error || file.name.toLowerCase().endsWith(".txt")} className={styles.attachmentViewer} />
+    {text !== undefined && (markdown ? <MarkdownContent text={text} /> : <pre className={styles.attachmentText}>{text}</pre>)}
+    <div ref={container} hidden={!!error || textFile} className={styles.attachmentViewer} />
   </>;
 }

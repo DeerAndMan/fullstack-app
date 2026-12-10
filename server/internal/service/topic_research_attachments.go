@@ -37,7 +37,7 @@ var researchFileTypes = map[string]string{
 	".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 	".xls":  "application/vnd.ms-excel", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 	".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
-	".csv": "text/csv", ".txt": "text/plain",
+	".csv": "text/csv", ".txt": "text/plain", ".md": "text/markdown",
 }
 
 func matchesResearchFile(ext string, data []byte) bool {
@@ -61,7 +61,7 @@ func matchesResearchFile(ext string, data []byte) bool {
 		return false
 	case ".doc", ".xls":
 		return bytes.HasPrefix(data, []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1})
-	case ".csv", ".txt":
+	case ".csv", ".txt", ".md":
 		return utf8.Valid(data) && bytes.IndexByte(data, 0) < 0
 	default:
 		return http.DetectContentType(data) == researchFileTypes[ext]

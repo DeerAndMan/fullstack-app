@@ -1,0 +1,37 @@
+.markdown {
+  max-width: 52rem;
+  min-width: 0;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.markdown :where(p, ul, ol, blockquote, pre, table, hr) { margin-block: .65em; }
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.2em 0 .35em;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.markdown :is(h1, h2) { font-size: 1.18em; }
+.markdown h3 { font-size: 1.06em; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown :is(ul, ol) { padding-inline-start: 1.65em; }
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown li + li { margin-top: .2em; }
+.markdown strong { font-weight: 650; }
+.markdown a { color: var(--market-accent, var(--app-color-primary)); text-decoration: underline; }
+.markdown blockquote { border-inline-start: 3px solid var(--market-border, var(--app-line)); padding-inline-start: 1em; color: var(--market-secondary, var(--app-muted)); }
+.markdown :not(pre) > code { padding: .1em .35em; border-radius: 4px; background: var(--app-color-bg-layout); font-size: .9em; }
+.markdown pre { overflow-x: auto; padding: .8em 1em; background: var(--app-color-bg-layout); border-radius: 6px; }
+.markdown table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: .92em;
+  line-height: 1.5;
+}
+.markdown :is(th, td) { min-width: 5em; padding: .5em .75em; border: 1px solid var(--market-border, var(--app-line)); vertical-align: top; }
+.markdown :is(th, td):not([align]) { text-align: start; }
+.markdown th { background: var(--app-color-bg-layout); font-weight: 600; }

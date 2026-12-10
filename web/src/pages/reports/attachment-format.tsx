@@ -7,7 +7,7 @@ export function FileTypeIcon({ name }: { name: string }) {
     : ext === "xls" || ext === "xlsx" || ext === "csv" ? [FileExcelOutlined, styles.sheet]
     : ext === "pptx" ? [FilePptOutlined, styles.slides]
     : ext === "pdf" ? [FilePdfOutlined, styles.pdf]
-    : ext === "txt" ? [FileTextOutlined, styles.text] : [FileImageOutlined, styles.image];
+    : ext === "txt" || ext === "md" ? [FileTextOutlined, styles.text] : [FileImageOutlined, styles.image];
   return <span className={`${styles.icon} ${color}`} aria-hidden="true"><Icon /></span>;
 }
 

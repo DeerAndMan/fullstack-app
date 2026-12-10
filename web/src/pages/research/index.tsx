@@ -22,7 +22,7 @@ import Turn from "./turn";
 import TokenUsage from "@/components/token-usage";
 import styles from "./research.module.css";
 
-const acceptedExtensions = [".doc", ".docx", ".pptx", ".xls", ".xlsx", ".csv", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt"];
+const acceptedExtensions = [".doc", ".docx", ".pptx", ".xls", ".xlsx", ".csv", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".md"];
 
 export default function ResearchPage() {
   const account = useAuthStore(s => s.user?.id);
@@ -51,7 +51,7 @@ function Chat({ account }: { account?: number }) {
     if (next.length > 4 || next.reduce((sum, f) => sum + f.size, 0) > 12 * 1024 * 1024)
       error = "每轮最多 4 个附件，合计最多 12 MB。";
     else if (picked.some(f => !f.size || !acceptedExtensions.includes(f.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "")))
-      error = "请选择非空的 Word、PPTX、Excel、CSV、PDF、图片或 TXT 文件。";
+      error = "请选择非空的 Word、PPTX、Excel、CSV、PDF、图片、TXT 或 Markdown（.md）文件。";
     setFileError(error);
     if (!error) setDraftFiles({ run: id, files: next });
   }
@@ -357,7 +357,7 @@ function Chat({ account }: { account?: number }) {
             {fileError && <Alert type="warning" message={fileError} />}
             <div className={styles.editorMeta}>
               <Button icon={<PaperClipOutlined />} disabled={send.isPending} onClick={() => fileInput.current?.click()}
-                title="Word、PPTX、Excel、CSV、PDF、图片、TXT · 每轮最多 4 个，合计 12 MB">添加附件</Button>
+                title="Word、PPTX、Excel、CSV、PDF、图片、TXT、Markdown（.md） · 每轮最多 4 个，合计 12 MB">添加附件</Button>
               <span id="research-editor-hint" className={styles.editorHint}>拖动右下角调整大小 · Ctrl / ⌘ + Enter 发送</span>
               <span>{question.length} / 120</span>
             </div>
