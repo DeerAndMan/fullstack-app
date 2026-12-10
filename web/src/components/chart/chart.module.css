@@ -1,6 +1,6 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 530px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .panel {
@@ -30,14 +30,33 @@
   font-variant-numeric: tabular-nums;
 }
 .extremes div { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-.extremes strong, .stockHeader strong { color: var(--c-color); }
-.stockRow { border-top: 1px solid var(--app-line); margin-top: 5px; padding-top: 5px; }
-.stockHeader { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 3px 16px; }
-.stockName { display: inline-flex; gap: 6px; align-items: center; }
-.stockName i { width: 8px; height: 8px; border-radius: 50%; }
-.stockMeta { color: var(--app-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.extremes strong { color: var(--c-color); }
+
+.stockTooltip .stockContent {
+  width: max-content;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.stockContent time { font-size: 11px; color: var(--app-muted); }
+.stockContent ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.stockContent strong { font-weight: 600; }
+.stockContent i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
 @media (max-width: 600px) {
   .grid { gap: 12px; }
   .panel { padding: 12px 8px; }
   .panel h3 { margin-inline: 4px; }
 }
+
+.zoomSurface { position: relative; min-width: 0; user-select: none; }
+.zoomBox { position: absolute; inset-block: 0; pointer-events: none; background: #5284c42b; border-inline: 1px solid #5685bc; }
+.zoomTools { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-block: 4px; color: var(--app-muted); font-size: 12px; }
+.zoomTools button { color: var(--app-color-primary); cursor: pointer; padding: 3px 5px; }
+@media (pointer: coarse) { .zoomTools span { display: none; } }

@@ -1,3 +1,4 @@
+import { ZoomSurface, usePlotRange } from "@/components/chart/range-zoom";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { theme } from "antd";
 
@@ -36,6 +37,9 @@ export function StockChart({ rows, label, intraday, previousClose }: {
     const points = rows.map((row, index) => ({
       ...row,
       slot: intraday ? days.indexOf(row.date!.slice(0, 10)) * minutesPerSession + sessionMinute(row.date!) : index,
+      referencePrice: intraday
+        ? (rows[index - 1]?.date?.slice(0, 10) === row.date!.slice(0, 10) ? rows[index - 1].price! : row.price!)
+        : row.open!,
     }));
     const closes = rows.flatMap(row => [row.low ?? row.price!, row.high ?? row.price!, row.average ?? row.price!]);
     let low = Math.min(...closes);
@@ -52,10 +56,12 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       hasAverage: intraday && rows.some(row => row.average !== undefined),
     };
   }, [intraday, previousClose, rows]);
-  const selected = points[cursor ?? points.length - 1] ?? points.at(-1)!;
+  const zoom = usePlotRange(slots);
+  const visible = useMemo(() => points.filter(p => p.slot >= zoom.start && p.slot < zoom.end), [points, zoom.start, zoom.end]);
+  const selected = visible[cursor ?? visible.length - 1] ?? visible.at(-1);
   const plotWidth = Math.max(1, size.width - plotLeft - plotRight);
-  const step = plotWidth / slots;
-  const x = (slot: number) => plotLeft + (slot + 0.5) * step;
+  const step = plotWidth / Math.max(1, zoom.end - zoom.start);
+  const x = (slot: number) => plotLeft + (slot - zoom.start + 0.5) * step;
 
   useEffect(() => {
     const element = canvas.current;
@@ -77,7 +83,7 @@ export function StockChart({ rows, label, intraday, previousClose }: {
     const volumeTop = bottom + 22;
     const volumeBottom = height - 25;
     const y = (price: number) => top + (max - price) / (max - min) * (bottom - top);
-    const at = (slot: number) => plotLeft + (slot + 0.5) * step;
+    const at = (slot: number) => plotLeft + (slot - zoom.start + 0.5) * step;
     const horizontal = (atY: number, color: string) => {
       ctx.strokeStyle = color;
       ctx.beginPath();
@@ -110,7 +116,7 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       ctx.lineWidth = field === "price" ? 1.55 : 1.15;
       ctx.beginPath();
       let lastDay: string | undefined;
-      for (const point of points) {
+      for (const point of visible) {
         const value = point[field];
         const day = point.date!.slice(0, 10);
         if (value === undefined) {
@@ -129,13 +135,9 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       drawTrend("price", trendColor);
     }
     const barWidth = Math.min(13, Math.max(1, step * 0.67));
-    points.forEach((point, index) => {
+    visible.forEach(point => {
       const px = at(point.slot);
-      const last = points[index - 1];
-      const reference = intraday
-        ? (last?.date?.slice(0, 10) === point.date?.slice(0, 10) ? last.price! : point.price!)
-        : point.open!;
-      const color = point.price! > reference ? token.colorError : point.price! < reference ? token.colorSuccess : token.colorTextTertiary;
+      const color = point.price! > point.referencePrice ? token.colorError : point.price! < point.referencePrice ? token.colorSuccess : token.colorTextTertiary;
       ctx.fillStyle = color;
       if (!intraday) {
         ctx.strokeStyle = color;
@@ -153,7 +155,7 @@ export function StockChart({ rows, label, intraday, previousClose }: {
         ctx.globalAlpha = 1;
       }
     });
-    if (cursor !== undefined) {
+    if (cursor !== undefined && selected) {
       const px = at(selected.slot);
       ctx.strokeStyle = token.colorTextTertiary;
       ctx.setLineDash([3, 3]);
@@ -163,7 +165,7 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (intraday || cursor !== undefined) {
+    if (selected && (intraday || cursor !== undefined)) {
       ctx.fillStyle = intraday ? trendColor : token.colorText;
       ctx.beginPath();
       ctx.arc(at(selected.slot), y(selected.price!), 3, 0, Math.PI * 2);
@@ -171,7 +173,11 @@ export function StockChart({ rows, label, intraday, previousClose }: {
     }
 
     const labels: { slot: number; text: string }[] = [];
-    if (intraday && days.length === 1) {
+    if (intraday && zoom.end - zoom.start < slots) {
+      for (const point of [visible[0], visible.at(-1)]) {
+        if (point && labels[0]?.slot !== point.slot) labels.push({ slot: point.slot, text: point.date!.slice(5, 16) });
+      }
+    } else if (intraday && days.length === 1) {
       labels.push({ slot: 0, text: "09:30" }, { slot: 120.5, text: "11:30 / 13:00" }, { slot: 241, text: "15:00" });
     } else if (intraday) {
       days.forEach((day, index) => {
@@ -185,10 +191,10 @@ export function StockChart({ rows, label, intraday, previousClose }: {
         ctx.stroke();
       });
     } else {
-      const count = Math.min(points.length, width > 550 ? 5 : 3);
+      const count = Math.min(visible.length, width > 550 ? 5 : 3);
       for (let i = 0; i < count; i++) {
-        const index = count === 1 ? 0 : Math.round((points.length - 1) * i / (count - 1));
-        labels.push({ slot: index, text: points[index].date! });
+        const index = count === 1 ? 0 : Math.round((visible.length - 1) * i / (count - 1));
+        labels.push({ slot: visible[index].slot, text: visible[index].date! });
       }
     }
     ctx.fillStyle = token.colorTextSecondary;
@@ -197,7 +203,7 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       const half = ctx.measureText(text).width / 2;
       ctx.fillText(text, Math.max(half + 2, Math.min(width - half - 2, at(slot))), height - 10);
     }
-  }, [cursor, days, hasAverage, intraday, max, maxVolume, min, points, previousClose, selected, size, step, token]);
+  }, [cursor, days, hasAverage, intraday, max, maxVolume, min, visible, previousClose, selected, size, step, token, slots, zoom.start, zoom.end]);
 
   function selectPoint(event: PointerEvent<HTMLCanvasElement>) {
     const target = event.currentTarget.getBoundingClientRect();
@@ -206,25 +212,30 @@ export function StockChart({ rows, label, intraday, previousClose }: {
       setCursor(undefined);
       return;
     }
-    const nearest = points.reduce((best, point, index) =>
-      Math.abs(x(point.slot) - px) < Math.abs(x(points[best].slot) - px) ? index : best, 0);
+    if (!visible.length) return;
+    const nearest = visible.reduce((best, point, index) =>
+      Math.abs(x(point.slot) - px) < Math.abs(x(visible[best].slot) - px) ? index : best, 0);
     setCursor(nearest);
   }
 
   return <>
     <div className={styles.chartReadout}>
-      <strong>{selected.date}</strong>
+      <strong>{selected?.date ?? "该区间暂无报价"}</strong>
       {intraday ? <>
-        <span><i className={styles.trendSwatch} />价格 <b>{priceText(selected.price)}</b></span>
-        {hasAverage && <span><i className={styles.averageSwatch} />均价 <b>{priceText(selected.average)}</b></span>}
+        <span><i className={styles.trendSwatch} />价格 <b>{priceText(selected?.price)}</b></span>
+        {hasAverage && <span><i className={styles.averageSwatch} />均价 <b>{priceText(selected?.average)}</b></span>}
       </> : <>
-        <span>开 <b>{priceText(selected.open)}</b></span>
-        <span>高 <b>{priceText(selected.high)}</b></span>
-        <span>低 <b>{priceText(selected.low)}</b></span>
-        <span>收 <b>{priceText(selected.price)}</b></span>
+        <span>开 <b>{priceText(selected?.open)}</b></span>
+        <span>高 <b>{priceText(selected?.high)}</b></span>
+        <span>低 <b>{priceText(selected?.low)}</b></span>
+        <span>收 <b>{priceText(selected?.price)}</b></span>
       </>}
-      <span>成交量 <b>{volumeText(selected.volume)}</b></span>
+      <span>成交量 <b>{volumeText(selected?.volume)}</b></span>
     </div>
+    <ZoomSurface {...zoom.actions} bounds={el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left + plotLeft, right: rect.right - plotRight };
+    }}>
     <canvas ref={canvas} width={Math.round(size.width * size.ratio)} height={Math.round(size.height * size.ratio)}
       className={styles.stockCanvas} tabIndex={0} aria-label={`${label}走势图，使用左右方向键查看报价`}
       onPointerDown={selectPoint}
@@ -235,8 +246,9 @@ export function StockChart({ rows, label, intraday, previousClose }: {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         const direction = event.key === "ArrowLeft" ? -1 : 1;
-        setCursor(current => Math.max(0, Math.min(points.length - 1, (current ?? points.length - 1) + direction)));
+        setCursor(current => Math.max(0, Math.min(visible.length - 1, (current ?? visible.length - 1) + direction)));
       }}
     />
+    </ZoomSurface>
   </>;
 }

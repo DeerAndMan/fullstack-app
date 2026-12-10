@@ -10,6 +10,7 @@ import { LabelLayout } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import { useTheme } from "@/theme/antd-context";
 
+import { ZoomSurface } from "./range-zoom";
 import { tradeChartTheme } from "./chart-theme";
 import styles from "./chart.module.css";
 
@@ -37,10 +38,10 @@ export function timeAxis(labels: string[], start?: number): ChartOption {
       hideOverlap: true,
       formatter: label => timestamps ? label.slice(singleDay ? 11 : 5, seconds ? 19 : 16) : label,
     } },
-    dataZoom: zoom ? [
-      { type: "inside", start, end: 100, zoomOnMouseWheel: "ctrl", moveOnMouseMove: false },
-      { type: "slider", start, end: 100, height: 20, bottom: 4, left: 12, right: 12, moveHandleSize: 0, brushSelect: false },
-    ] : [],
+    dataZoom: [
+      { type: "inside", start, end: 100, zoomOnMouseWheel: true, moveOnMouseMove: false },
+      { type: "slider", show: zoom, start, end: 100, height: 20, bottom: 4, left: 12, right: 12, moveHandleSize: 0, brushSelect: false },
+    ],
   };
 }
 
@@ -81,7 +82,17 @@ export default function TradeChart({ name, option, empty, children }: { name: st
     <section className={styles.panel}>
       <h3>{name}</h3>
       {empty ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={name + "暂无数据"} /> :
-        <div ref={host} role="img" aria-label={name} className={styles.plot} />}
+        <ZoomSurface accepts={(x, y) => chart?.containPixel({ gridIndex: 0 }, [x, y]) === true}
+          onSelect={(from, to) => {
+            if (!chart || chart.isDisposed()) return;
+            const index = (fraction: number) => Math.round(Number(chart.convertFromPixel({ xAxisIndex: 0 }, fraction * chart.getWidth())));
+            const startValue = Math.max(0, index(from));
+            const endValue = index(to);
+            if (endValue > startValue) chart.dispatchAction({ type: "dataZoom", startValue, endValue });
+          }}
+          onReset={() => chart?.dispatchAction({ type: "dataZoom", start: 0, end: 100 })}>
+          <div ref={host} role="img" aria-label={name} className={styles.plot} />
+        </ZoomSurface>}
       {children}
     </section>
   );

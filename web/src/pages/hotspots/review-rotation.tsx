@@ -1,3 +1,4 @@
+import { ZoomSurface, usePlotRange } from "@/components/chart/range-zoom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Drawer, Empty, Select, Spin, Table } from "antd";
@@ -106,7 +107,7 @@ function bandRows(boards: Board[], tracked: string, themes: Theme[], concept: bo
 }
 
 function RotationChart({
-  days,
+  days: allDays,
   tracked,
   themes,
   sessionDates,
@@ -120,6 +121,8 @@ function RotationChart({
   concept: boolean;
   open: (pick: Pick) => void;
 }) {
+  const zoom = usePlotRange(allDays.length);
+  const days = allDays.slice(zoom.start, zoom.end);
   const bands = concept ? ["强势区", "中段", "弱势区"] : priceBands;
   const thresholds = concept ? ["前 20%", "中间 60%", "后 20%"] : priceThresholds;
   // Keep the following two sessions visible when leadership fades, including across week boundaries.
@@ -163,7 +166,7 @@ function RotationChart({
     );
   });
   return (
-    <div className={styles.scroll}>
+    <ZoomSurface {...zoom.actions}><div className={styles.scroll}>
       <div className={styles.chart} style={{ minWidth: 72 + days.length * 145 }}>
         <div className={styles.axis}>
           <span>交易日</span>
@@ -174,7 +177,7 @@ function RotationChart({
             </div>
           ))}
         </div>
-        <div className={styles.plot}>
+        <div className={styles.plot} data-zoom-span="">
           <div className={styles.dates}>
             {days.map(d => (
               <div key={d.date}>
@@ -250,7 +253,7 @@ function RotationChart({
           </div>
         </div>
       </div>
-    </div>
+    </div></ZoomSurface>
   );
 }
 
@@ -497,6 +500,7 @@ function MonthView({ kind, through }: { kind: Kind; through: string }) {
         />
       )}
       <RotationChart
+        key={`${kind}:${visible[0]?.date}:${visible.at(-1)?.date}`}
         concept={kind === "concept"}
         sessionDates={days.map(d => d.date)}
         days={visible}

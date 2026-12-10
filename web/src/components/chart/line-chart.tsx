@@ -34,33 +34,38 @@ export default function LineChart({ data }: LineProps) {
         lineStyle: { width: 2.3, type: rows[rows.length - 1].value < 0 ? "dashed" : "solid" },
       })),
       tooltip: {
-        trigger: "axis", confine: true, enterable: true,
-        extraCssText: "max-width:90%;max-height:65%;overflow:auto;white-space:normal;border-radius:8px;box-shadow:0 4px 16px #15213620;font-variant-numeric:tabular-nums",
+        trigger: "axis", confine: true, enterable: false, appendTo: "body",
+        className: styles.stockTooltip,
+        padding: [4, 7],
+        position: (point, _params, tooltip, _rect, size) => {
+          const content = tooltip instanceof HTMLElement ? tooltip.firstElementChild : null;
+          if (content instanceof HTMLElement) {
+            // 按明细原始宽度缩放，保留窄屏上的完整名称与数值。
+            const available = Math.min(document.documentElement.clientWidth, size.viewSize[0]) - 18;
+            content.style.zoom = String(Math.min(1, available / Math.max(content.offsetWidth, 1)));
+          }
+          return [point[0] + 12, point[1] + 12];
+        },
+        extraCssText: "white-space:nowrap;border-radius:8px;box-shadow:0 4px 16px #15213620;font-variant-numeric:tabular-nums",
         formatter: params => {
           const points = Array.isArray(params) ? params : [params];
           const content = document.createElement("div");
-          const heading = document.createElement("strong");
-          heading.textContent = points[0]?.name ?? "";
-          content.append(heading);
+          content.className = styles.stockContent;
+          const time = document.createElement("time");
+          time.textContent = points[0]?.name ?? "";
+          const list = document.createElement("ul");
+          content.append(time, list);
           for (const point of points) {
             const row = groups.get(point.seriesName ?? "")?.[point.dataIndex];
             if (!row) continue;
             const { Zxjg, Zqsl, Zxsz, Drykbl, Gfssmmce } = row.total;
-            const item = document.createElement("div");
-            item.className = styles.stockRow;
-            const header = document.createElement("div");
-            header.className = styles.stockHeader;
+            const item = document.createElement("li");
             const name = document.createElement("strong");
-            name.className = styles.stockName;
+            name.textContent = row.type;
             const dot = document.createElement("i");
             if (typeof point.color === "string") dot.style.backgroundColor = point.color;
-            name.append(dot, row.type);
-            header.append(name, "盈亏 " + row.value + "（" + formatPercent(Drykbl) + "）");
-            const detail = document.createElement("div");
-            detail.className = styles.stockMeta;
-            detail.textContent = "现价 " + Zxjg + " × " + Zqsl + " 股 = " + Zxsz + " · 股份变动 " + (Gfssmmce || 0);
-            item.append(header, detail);
-            content.append(item);
+            item.append(dot, name, ` 盈亏 ${row.value}（${formatPercent(Drykbl)}）· ${Zxjg} × ${Zqsl}股 = ${Zxsz} · 变动 ${Gfssmmce || 0}`);
+            list.append(item);
           }
           return content;
         },

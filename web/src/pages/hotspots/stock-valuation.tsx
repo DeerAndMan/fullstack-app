@@ -1,3 +1,4 @@
+import { ZoomSurface, usePlotRange } from "@/components/chart/range-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Empty, Select, Segmented } from "antd";
 import dayjs from "dayjs";
@@ -27,13 +28,16 @@ function percentile(sorted: number[], fraction: number) {
   return sorted[lower] + (sorted[Math.ceil(index)] - sorted[lower]) * (index - lower);
 }
 
-function ValuationChart({ dates, values, label, low, high }: {
+function ValuationChart({ dates: allDates, values: allValues, label, low, high }: {
   dates: string[];
   values: (number | undefined)[];
   label: string;
   low: number;
   high: number;
 }) {
+  const zoom = usePlotRange(allDates.length);
+  const dates = allDates.slice(zoom.start, zoom.end);
+  const values = allValues.slice(zoom.start, zoom.end);
   const svg = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number>();
@@ -45,7 +49,7 @@ function ValuationChart({ dates, values, label, low, high }: {
     return () => observer.disconnect();
   }, []);
 
-  const maximum = Math.max(...values.map(value => value ?? 0));
+  const maximum = Math.max(high, ...values.map(value => value ?? 0));
   const magnitude = 10 ** Math.floor(Math.log10(maximum / 4));
   const step = Math.ceil(maximum / 4 / magnitude) * magnitude;
   const left = Math.max(43, format.format(step * 4).length * 7 + 13);
@@ -75,6 +79,7 @@ function ValuationChart({ dates, values, label, low, high }: {
       <span><i className={styles.trend} />{label} <strong>{multiple(value)}</strong></span>
       <time dateTime={dates[index]}>{dates[index]}</time>
     </div>
+    <ZoomSurface {...zoom.actions}>
     <svg
       ref={svg}
       className={styles.chart}
@@ -96,6 +101,7 @@ function ValuationChart({ dates, values, label, low, high }: {
         }
       }}
     >
+      <rect data-zoom-span="" x={left} width={right-left} height={1} visibility="hidden" />
       <title>{label}历史走势</title>
       {[0, 1, 2, 3, 4].map(tick => (
         <g key={tick}>
@@ -112,6 +118,7 @@ function ValuationChart({ dates, values, label, low, high }: {
       <line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className={styles.cursor} />
       {value !== undefined && <circle cx={x(index)} cy={y(value)} r="3.5" className={styles.point} />}
     </svg>
+    </ZoomSurface>
   </>;
 }
 

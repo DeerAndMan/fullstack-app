@@ -1,3 +1,4 @@
+import { ZoomSurface, usePlotRange } from "@/components/chart/range-zoom";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, DatePicker } from "antd";
@@ -40,10 +41,12 @@ function sentimentExtremes(rows: MarketRow[]) {
   return { highest, lowest };
 }
 
-function HistoryTrends({ rows, amountOnly }: { rows: MarketRow[]; amountOnly: boolean }) {
+function HistoryTrends({ rows: allRows, amountOnly }: { rows: MarketRow[]; amountOnly: boolean }) {
+  const zoom = usePlotRange(allRows.length);
+  const rows = allRows.slice(zoom.start, zoom.end);
   const [focus, setFocus] = useState("");
   const selected = rows.find(r => r.date === focus) ?? rows[rows.length - 1];
-  const archiveDates = new Set(rows.map(row => row.date));
+  const archiveDates = new Set(allRows.map(row => row.date));
   const left = 56,
     right = 908,
     width = right - left;
@@ -87,10 +90,14 @@ function HistoryTrends({ rows, amountOnly }: { rows: MarketRow[]; amountOnly: bo
             allowClear={false}
             showToday={false}
             value={dayjs(selected.date)}
-            minDate={dayjs(rows[0].date)}
-            maxDate={dayjs(rows[rows.length - 1].date)}
+            minDate={dayjs(allRows[0].date)}
+            maxDate={dayjs(allRows[allRows.length - 1].date)}
             disabledDate={(date, info) => info.type === "date" && !archiveDates.has(date.format("YYYY-MM-DD"))}
-            onChange={date => setFocus(date.format("YYYY-MM-DD"))}
+            onChange={date => {
+              const day = date.format("YYYY-MM-DD");
+              if (!rows.some(row => row.date === day)) zoom.actions.onReset();
+              setFocus(day);
+            }}
           />
         </div>
         {!amountOnly && <div>
@@ -112,8 +119,9 @@ function HistoryTrends({ rows, amountOnly }: { rows: MarketRow[]; amountOnly: bo
           {selected.quoteSource && selected.quoteSource !== "开盘啦" && <span>成交额与家数来自{selected.quoteSource}</span>}
         </>}
       </div>
-      <div className={styles.scroll}>
+      <ZoomSurface {...zoom.actions}><div className={styles.scroll}>
         <svg viewBox={amountOnly ? "0 163 980 175" : "0 0 980 385"} role="img" aria-label={chartLabel}>
+          <rect data-zoom-span="" x={left} width={width} height="1" visibility="hidden" />
           {!amountOnly && <>
             <text x={left} y={15} className={styles.title}>
               市场情绪（分）
@@ -211,7 +219,7 @@ function HistoryTrends({ rows, amountOnly }: { rows: MarketRow[]; amountOnly: bo
             );
           })}
         </svg>
-      </div>
+      </div></ZoomSurface>
       {!amountOnly && <p className={styles.note}>
         {scoreSeries.filter(series => rows.some(r => r.detail === series.name)).map(series => (
           <span key={series.name} style={{ color: series.color }}>● {series.name}　</span>
@@ -228,7 +236,7 @@ function HistoryTrends({ rows, amountOnly }: { rows: MarketRow[]; amountOnly: bo
 
         </p>}
         <DataTable
-          rows={rows
+          rows={allRows
             .slice()
             .reverse()
             .map(r => ({ ...r, amount: r.amount == null ? undefined : Number((r.amount / 1e8).toFixed(2)) }))}
@@ -268,14 +276,17 @@ const indexSeries = [
   { name: "深证综指", field: "shenzhenChange", color: "#835eaa" },
 ] as const;
 
-function IndexChanges({ rows }: { rows: MarketRow[] }) {
+function IndexChanges({ rows: allRows }: { rows: MarketRow[] }) {
+  const zoom = usePlotRange(allRows.length);
+  const rows = allRows.slice(zoom.start, zoom.end);
   const maxChange = Math.max(1, ...rows.flatMap(row => indexSeries.map(series => Math.abs(row[series.field] ?? 0))));
   const x = (index: number) => rows.length < 2 ? 480 : 55 + 855 * index / (rows.length - 1);
   const y = (change: number) => 104 - 78 * change / maxChange;
   const tickIndices = new Set(Array.from({ length: 5 }, (_, i) => Math.round(i * (rows.length - 1) / 4)));
   return <>
-    <div className={styles.scroll}>
+    <ZoomSurface {...zoom.actions}><div className={styles.scroll}>
       <svg viewBox="0 0 960 228" role="img" aria-label="上证综指与深证综指日涨跌幅，逐日数值见下方明细。">
+        <rect data-zoom-span="" x="55" width="855" height="1" visibility="hidden" />
         {[maxChange, 0, -maxChange].map(change => <g key={change}>
           <line x1="55" x2="910" y1={y(change)} y2={y(change)} stroke="currentColor" opacity=".22" />
           <text x="47" y={y(change) + 4} textAnchor="end">{change.toFixed(1)}%</text>
@@ -289,11 +300,11 @@ function IndexChanges({ rows }: { rows: MarketRow[] }) {
           {displayMarketDate(rows[index].date, false)}
         </text>)}
       </svg>
-    </div>
+    </div></ZoomSurface>
     <p className={styles.note}>{indexSeries.map(series => <span key={series.field} style={{ color: series.color }}>● {series.name}　</span>)}</p>
     <details>
       <summary>逐日指数涨跌幅</summary>
-      <DataTable label="逐日指数涨跌幅" rows={rows.slice().reverse()} columns={[
+      <DataTable label="逐日指数涨跌幅" rows={allRows.slice().reverse()} columns={[
         { title: "交易日", field: "date" },
         ...indexSeries.map(series => ({ title: series.name, field: series.field, render: (row: MarketRow) => <Change value={row[series.field]} /> })),
       ]} />
@@ -362,7 +373,7 @@ export function MarketHistory() {
         </div>
       }
     >
-      {rows => indexChanges ? <IndexChanges rows={rows} /> : (
+      {rows => indexChanges ? <IndexChanges key={period} rows={rows} /> : (
         <HistoryTrends key={`${feed}:${period}`} rows={rows} amountOnly={amountOnly} />
       )}
     </FeedPanel>
