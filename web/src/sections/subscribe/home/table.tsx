@@ -1,6 +1,7 @@
+import { RecordTable } from "@/components/record-table";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Checkbox, Form, Grid, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tooltip, Typography } from "antd";
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Tooltip, Typography } from "antd";
 import { ReloadOutlined, SearchOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 
 import { useQuerySubscribeHome } from "@/api/subscribe";
@@ -22,7 +23,6 @@ export default function HomeTable() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [form] = Form.useForm();
-  const screens = Grid.useBreakpoint();
   const navigate = useNavigate();
   const role = useAuthStore(s => s.role);
   const isSuperAdmin = role?.role_key === RoleKey.SUPER_ADMIN;
@@ -73,7 +73,7 @@ export default function HomeTable() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <Input
           aria-label="搜索订阅"
           placeholder="搜索 ID、用户ID、曾用名"
@@ -81,12 +81,12 @@ export default function HomeTable() {
           allowClear
           value={search}
           onChange={event => { setSearch(event.target.value); setPage(1); }}
-          style={{ width: 280, maxWidth: "100%" }}
+          className="col-span-full w-full sm:max-w-72"
         />
         <Select<SubscriptionStatus>
           aria-label="订阅状态"
           value={status}
-          style={{ width: 120 }}
+          className="w-full min-w-0 sm:w-32"
           options={[
             { value: "all", label: "全部状态" },
             { value: "enabled", label: "已启用" },
@@ -100,7 +100,7 @@ export default function HomeTable() {
         <Select<SubscriptionSort>
           aria-label="列表排序方式"
           value={sort}
-          style={{ width: 160 }}
+          className="col-span-full w-full min-w-0 sm:w-40"
           options={[
             { value: "priority", label: "星标 / 手动排序" },
             { value: "idAsc", label: "ID 从小到大" },
@@ -118,7 +118,7 @@ export default function HomeTable() {
       {queryList.isError && (
         <Alert type="error" showIcon message="订阅列表加载失败" description={queryList.error.message} />
       )}
-      <Table
+      <RecordTable<SubscribeItem>
         size="small"
         bordered
         rowKey={record => `${record.id}-${record.user_id}`}
@@ -194,7 +194,7 @@ export default function HomeTable() {
             title: "操作",
             key: "action",
             width: 200,
-            fixed: screens.md ? "right" : undefined,
+            fixed: "right",
             render: (_, record: SubscribeItem) => (
               <>
                 <Button type="link" size="small" onClick={() => handleEdit(record)}>

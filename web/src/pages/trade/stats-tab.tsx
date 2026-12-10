@@ -273,7 +273,7 @@ export default function StatsTab() {
         <Space wrap size="middle" className="trade-filters">
           <span className="text-gray-500">汇总日期</span>
           <RangePicker
-            classNames={{ popup: { root: "trade-calendar" } }}
+            classNames={{ popup: { root: "range-calendar" } }}
             value={dateRange ?? undefined}
             // 可选范围夹在真实数据边界内，避免选到没有快照的空区间
             minDate={bounds?.min}

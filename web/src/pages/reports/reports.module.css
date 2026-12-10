@@ -604,13 +604,10 @@
     align-items: stretch;
     flex-direction: column;
   }
-  .toolbar {
-    flex-wrap: nowrap;
-  }
-  .toolbar > :first-child {
-    min-width: 0;
-    flex: 1;
-  }
+  .headerActions { gap: 6px 12px; }
+  .headerActions a, .mobileDirectory { min-height: 2.5rem; }
+  .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  .toolbar > :first-child, .toolbar > :last-child { width: 100%; max-width: none; min-width: 0; }
   .table,
   .table tbody {
     display: block;

@@ -1,5 +1,6 @@
+import { RecordTable } from "@/components/record-table";
 import React, { useState } from "react";
-import { Avatar, Button, Space, Table } from "antd";
+import { Avatar, Button, Space } from "antd";
 
 import AddEditUserModal from "@/sections/user/AddEditUserModal";
 import AddEditUserRoleModal from "@/sections/user/AddEditUserRoleModal";
@@ -57,7 +58,7 @@ export const Operation = () => {
       </div>
       <AddEditUserRoleModal userId={selectUserId} setSelectUserId={setSelectUserId} />
 
-      <Table
+      <RecordTable<Account>
         size="small"
         scroll={{ x: 1100 }}
         dataSource={(queryList.data?.data?.list || []).map(l => ({ ...l, key: l.id }))}

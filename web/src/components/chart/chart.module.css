@@ -59,4 +59,9 @@
 .zoomBox { position: absolute; inset-block: 0; pointer-events: none; background: #5284c42b; border-inline: 1px solid #5685bc; }
 .zoomTools { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-block: 4px; color: var(--app-muted); font-size: 12px; }
 .zoomTools button { color: var(--app-color-primary); cursor: pointer; padding: 3px 5px; }
-@media (pointer: coarse) { .zoomTools span { display: none; } }
+.touchZoom { display: none; }
+@media (any-pointer: coarse) {
+  .zoomTools span { display: none; }
+  .touchZoom { display: flex; gap: .4rem; }
+  .zoomTools button { min-width: 2.75rem; min-height: 2.75rem; }
+}

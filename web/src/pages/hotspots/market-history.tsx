@@ -343,6 +343,7 @@ export function MarketHistory() {
           <span>查询区间</span>
           <DatePicker.RangePicker
             {...hotspotDatePicker}
+            classNames={{ popup: { root: "range-calendar" } }}
             separator={<span aria-label="至">→</span>}
             placeholder={["开始日期", "结束日期"]}
             value={from && to ? [dayjs(from), dayjs(to)] : null}

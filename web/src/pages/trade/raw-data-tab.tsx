@@ -102,7 +102,7 @@ export default function RawDataTab() {
         <p className={styles.latest}>最新盈亏 <strong>{lineData.length ? formatNumber(lineData[lineData.length - 1].value) : "—"}</strong></p>
         <Space wrap size="middle" className="trade-filters">
           <RangePicker
-            classNames={{ popup: { root: "trade-calendar" } }}
+            classNames={{ popup: { root: "range-calendar" } }}
             maxDate={dayjs()}
             defaultValue={[stateOperations.dateTime[0], stateOperations.dateTime[1]]}
             format={"YYYY-MM-DD"}

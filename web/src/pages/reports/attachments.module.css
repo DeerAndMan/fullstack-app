@@ -54,7 +54,10 @@
 .more { justify-self: center; }
 @media(max-width: 600px) {
   .page { gap: 14px; }
-  .groupHeading, .fileHeader { flex-wrap: wrap; gap: 8px; }
+  .groupHeading { flex-wrap: wrap; gap: 8px; }
+  .fileHeader { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .fileHeader .source { grid-column: 2; margin-left: 0; min-height: 2.5rem; }
+  .paper { padding: 4px; }
   .groupHeading, .row { padding: 12px; }
   .row { gap: 10px; }
 }

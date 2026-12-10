@@ -686,3 +686,43 @@
 .sessionTop button.sessionMenu { width: 30px; height: 30px; text-align: center; border-radius: 6px; }
 .sessionMenu:hover { background: var(--app-color-bg-layout); }
 .sidebar .star { color: #b67a12; }
+
+@media (max-width: 760px) {
+  .composer { padding: .65rem; gap: .5rem; min-height: 0; max-height: 52%; overflow-y: auto; }
+  .questionEditor { min-width: 0; resize: vertical; }
+  .questionBubble { max-width: 96%; padding: .65rem .8rem; }
+  .historyTabs button, .sessionTop button.sessionMenu, .removeFile { min-height: 2.5rem; }
+  .sessionTop button.sessionMenu, .removeFile { min-width: 2.5rem; }
+  .historyOpen { max-height: 26dvh; }
+  .chat .reply { margin-block: .8rem; }
+}
+@media (pointer: coarse) {
+  .editorHint { display: none; }
+  .questionEditor { resize: none; }
+}
+@media (max-height: 600px) and (max-width: 940px) {
+  .page { min-height: 0; }
+  .pageHeader { margin-bottom: .35rem; }
+  .pageHeader h1 { font-size: 1.25rem; }
+  .composer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .35rem .65rem;
+    padding: .5rem;
+    min-height: 0;
+    max-height: 62%;
+    overflow-y: auto;
+  }
+  .composer > :not(.editorMeta, .composeActions) { grid-column: 1 / -1; }
+  .questionEditor { height: 2.75rem; min-height: 2.75rem; }
+  .editorHint { display: none; }
+  .editorMeta, .composeActions { gap: .4rem; }
+  .composeActions { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .composeActions > :first-child { width: 100%; }
+  .historyOpen { max-height: 22dvh; }
+}
+@media (max-height: 600px) and (max-width: 520px) {
+  .composer { grid-template-columns: minmax(0, 1fr); }
+  .sidebar > header { padding-block: .15rem; }
+}

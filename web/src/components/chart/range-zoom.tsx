@@ -98,6 +98,13 @@ export function ZoomSurface({ children, onSelect, onReset, onWheel, bounds, acce
       {children}
       {box && <div aria-hidden="true" className={styles.zoomBox} style={box} />}
     </div>
-    <div className={styles.zoomTools}><span>滚轮缩放 · 横向拖框选区</span><button type="button" onClick={onReset}>恢复全图</button></div>
+    <div className={styles.zoomTools}>
+      <span>滚轮缩放 · 横向拖框选区</span>
+      {onWheel && <div className={styles.touchZoom}>
+        <button type="button" onClick={() => onWheel(0.5, true)}>放大</button>
+        <button type="button" onClick={() => onWheel(0.5, false)}>缩小</button>
+      </div>}
+      <button type="button" onClick={onReset}>恢复全图</button>
+    </div>
   </>;
 }

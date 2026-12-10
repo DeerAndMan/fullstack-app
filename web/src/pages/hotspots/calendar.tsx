@@ -6,6 +6,7 @@ import "dayjs/locale/zh-cn";
 const dateFormat = "YYYY年M月D日";
 
 export const hotspotDatePicker = {
+  classNames: { popup: { root: "market-calendar" } },
   suffixIcon: <CalendarOutlined aria-label="日历" />,
   allowClear: { clearIcon: <CloseCircleFilled aria-label="清除日期" /> },
   format: ["YYYY-MM-DD", dateFormat],

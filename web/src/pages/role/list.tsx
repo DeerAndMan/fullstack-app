@@ -1,4 +1,4 @@
-import { Avatar, Button, Table } from "antd";
+import { Avatar, Button } from "antd";
 import { useNavigate } from "react-router-dom";
 import { UserOutlined } from "@ant-design/icons";
 
@@ -6,7 +6,7 @@ import ROUTER_PATH from "@/router/section/router-path";
 import { base64ToImg } from "@/utils/img";
 import { userQuery } from "@/api/user/user.query";
 
-import type { TableColumnsType } from "antd";
+import { RecordTable, type RecordColumn } from "@/components/record-table";
 import type { Account, Role } from "@/types/user";
 
 export default function list() {
@@ -14,7 +14,7 @@ export default function list() {
 
   const { queryList } = userQuery();
 
-  const columns: TableColumnsType<Account> = [
+  const columns: RecordColumn<Account>[] = [
     { title: "ID", dataIndex: "id", key: "id" },
     {
       title: "头像",
@@ -48,7 +48,7 @@ export default function list() {
   return (
     <div>
       <h1 className="mb-4 text-2xl font-semibold">权限列表</h1>
-      <Table
+      <RecordTable<Account>
         scroll={{ x: 850 }}
         bordered
         size="small"

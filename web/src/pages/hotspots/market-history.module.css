@@ -61,3 +61,9 @@
 .note + details summary {
   cursor: pointer;
 }
+
+@media (max-width: 640px) {
+  .filters { gap: .4rem; }
+  .filters :global(.ant-picker-range) { max-width: 100%; min-width: 0; }
+  .archivePicker { flex-wrap: wrap; }
+}

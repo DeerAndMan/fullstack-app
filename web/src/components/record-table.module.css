@@ -1,0 +1,35 @@
+.cards :global(.ant-table-thead) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cards :global(.ant-table-container) table,
+.cards :global(.ant-table-tbody) { display: block; }
+.cards :global(.ant-table-row) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem 1rem;
+  margin-bottom: .75rem;
+  padding: .85rem;
+  border: 1px solid var(--app-line);
+  border-radius: .6rem;
+  background: var(--app-color-bg-container);
+}
+.cards :global(.ant-table-tbody) > tr > .field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.field::before {
+  display: block;
+  content: attr(data-label);
+  margin-bottom: .15rem;
+  color: var(--app-muted);
+  font-size: .8rem;
+}
+.field:last-child { grid-column: 1 / -1; }
+.field :global(.ant-btn) { min-height: 2.25rem; }

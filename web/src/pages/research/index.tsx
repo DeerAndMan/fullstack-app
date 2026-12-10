@@ -358,7 +358,7 @@ function Chat({ account }: { account?: number }) {
             <div className={styles.editorMeta}>
               <Button icon={<PaperClipOutlined />} disabled={send.isPending} onClick={() => fileInput.current?.click()}
                 title="Word、PPTX、Excel、CSV、PDF、图片、TXT · 每轮最多 4 个，合计 12 MB">添加附件</Button>
-              <span id="research-editor-hint">拖动右下角调整大小 · Ctrl / ⌘ + Enter 发送</span>
+              <span id="research-editor-hint" className={styles.editorHint}>拖动右下角调整大小 · Ctrl / ⌘ + Enter 发送</span>
               <span>{question.length} / 120</span>
             </div>
             <div className={styles.composeActions}>
@@ -367,6 +367,7 @@ function Chat({ account }: { account?: number }) {
                 aria-label="本轮 Skill"
                 placeholder="选择本轮 Skill（可选）"
                 maxCount={8}
+                maxTagCount="responsive"
                 value={selectedSkills}
                 optionFilterProp="label"
                 onChange={skillIds => editing ? setEditing({ ...editing, skillIds }) : setSelected(skillIds)}
