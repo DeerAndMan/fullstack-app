@@ -25,6 +25,14 @@ interface LineTypeItem extends Omit<LineItem, "proportion"> {
 const { RangePicker } = DatePicker;
 dayjs.extend(utc);
 
+// 账户快照覆盖 A 股和港股通，取两市常规早盘、午盘的并集，前后各留 5 分钟。
+function inAccountTradingWindow(time: dayjs.Dayjs) {
+  if (!time.isValid() || time.day() === 0 || time.day() === 6) return false;
+  const clock = time.format("HH:mm:ss.SSS");
+  return (clock >= "09:25:00.000" && clock <= "12:05:00.000")
+    || (clock >= "12:55:00.000" && clock <= "16:05:00.000");
+}
+
 /**
  * 原始推送数据视图：按分钟级推送展示当日盈亏与各持仓明细，支持盘中自动刷新。
  */
@@ -43,10 +51,9 @@ export default function RawDataTab() {
 
     queryList.data?.data.forEach(l => {
       // 无偏移的数据库时间已是北京时间，带偏移的时间先转换到同一交易时区。
-      const timestamp = dayjs(l.date);
-      const marketTime = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(l.date) ? timestamp.utcOffset(480) : timestamp;
-      const minute = marketTime.hour() * 60 + marketTime.minute();
-      if (minute >= 11 * 60 + 35 && minute < 13 * 60) return;
+      const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(l.date);
+      const marketTime = hasOffset ? dayjs.utc(l.date).utcOffset(480) : dayjs.utc(l.date).utcOffset(480, true);
+      if (!inAccountTradingWindow(marketTime)) return;
 
       const time = marketTime.format("YYYY-MM-DD HH:mm:ss");
       list.push({ time, value: Number(l.dryk), proportion: times(l.drhz, 100) });
